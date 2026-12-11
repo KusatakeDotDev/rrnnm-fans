@@ -72,7 +72,7 @@ catalog:
 
   # Why: vitest・@vitest/* と overrides の行き先を、このバージョンの中のものにそろえるので、範囲にしない（ADR-0031「Vitest と Vite のバージョンは、vite-plus の中のものにそろえる」）
   # RemoveWhen: ADR-0031「見直す条件」で、Vite+ をやめるとき
-  vite-plus: 1.4.0
+  vite-plus: 1.5.1
 
   # Why: Stryker と addon-vitest が peer として読むので、直接持つ。バージョンは vite-plus の中のものと同じにし、overrides で1つにする（ADR-0031「Vitest と Vite のバージョンは、vite-plus の中のものにそろえる」）
   # RemoveWhen: Stryker と addon-vitest が vitest を peer として読まなくなったとき
