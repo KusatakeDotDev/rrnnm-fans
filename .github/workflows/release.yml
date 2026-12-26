@@ -38,10 +38,10 @@ jobs:
     # 止められるため（上の concurrency のコメント）。詰まりうるミューテーションテストには、ステップに上限を置く。
     steps:
       # Release の ref（タグの指すコミット）をそのまま取る。
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
-      - uses: pnpm/setup@v3
+      - uses: pnpm/setup@v3.2.0
         with:
           cache: true
       # 本番に出す前に、Release のコミットでミューテーションテストを全部回し、落ちたらデプロイしない。main の CI も全部回すが、
@@ -56,7 +56,7 @@ jobs:
         timeout-minutes: 1
         run: pnpm test:mutation:floors
       # 花の株の素材を重ねる（RRNNM-44）。ミューテーションテストは CI と同じく重ねないで回すので、その後に置く。
-      - uses: ./.github/actions/private-assets
+      - uses: $/.github/actions/private-assets
         with:
           ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
       # SHOW_UNRELEASED は渡さない。未公開のもの（src/unreleased/）を本番に出さないため（ADR-0018 の決定）。
