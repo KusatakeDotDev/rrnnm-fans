@@ -42,7 +42,7 @@ jobs:
     # 依存を入れるステップは composite にまとめない。Dependabot（directory: /）は .github/workflows とルートの action.yml しか見ず
     # （「Dependabot options reference」）、まとめた中のアクションのバージョンが上がらなくなる。
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
       # pnpm/setup は package.json の devEngines.runtime から Node を決めて入れる。Node のバージョンをここに書かない
@@ -51,7 +51,7 @@ jobs:
       # pnpm のストアは、pnpm/setup のキャッシュ（cache: true）ではなく actions/cache で持ち、ロックファイルが変わったとき
       # だけ保存する。pnpm/setup のキャッシュは毎回キーを変えて保存し、zstd の無いコンテナでは gzip で固めるので遅い（PR rurino-nemo-fansite#166）。
       # ストアの場所は pnpm が決めるので、pnpm を入れてから調べ、ストアを戻してから依存を入れる。
-      - uses: pnpm/setup@v3
+      - uses: pnpm/setup@v3.2.0
         with:
           install: false
       - name: pnpm のストアの場所を調べる
@@ -67,7 +67,7 @@ jobs:
       # キーは、コンテナの中で動く browser のジョブと分ける。ストアの場所も、固め方（コンテナに zstd が無い）も違う。
       - name: pnpm のストアを戻す
         id: store-cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@v6.1.0
         with:
           path: ${{ steps.store.outputs.path }}
           key: pnpm-store-host-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
@@ -81,7 +81,7 @@ jobs:
       # 同じキーを残せるのは1つのジョブだけなので、ランナーの上ではこのジョブが残し、mutation は戻すだけにする。
       - name: pnpm のストアを残す
         if: ${{ steps.store-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@v6.1.0
         with:
           path: ${{ steps.store.outputs.path }}
           key: ${{ steps.store-cache.outputs.cache-primary-key }}
@@ -117,6 +117,11 @@ jobs:
       - name: JS・TS の lint と整形
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm check
+      # actions.lock の更新漏れと、上流でのタグの付け替えを、マージの前に見つける。pnpm は使わないので、setup の結果は見ない。
+      # タグは verify/v* を使う。素の v* は、1つ前のバージョンの CLI を動かす（gh-actions-lock の verify/README.md）。
+      - name: ワークフローの lockfile の検査
+        if: ${{ !cancelled() }}
+        uses: github/gh-actions-lock@verify/v0.5.1
 
   mutation:
     name: ミューテーションテスト
@@ -124,10 +129,10 @@ jobs:
     timeout-minutes: 15
     # 依存の入れ方は check と同じ（理由はそちらのコメント）。
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
-      - uses: pnpm/setup@v3
+      - uses: pnpm/setup@v3.2.0
         with:
           install: false
       - name: pnpm のストアの場所を調べる
@@ -137,7 +142,7 @@ jobs:
           echo "path=${store}" >> "$GITHUB_OUTPUT"
       - name: pnpm のストアを戻す
         id: store-cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@v6.1.0
         with:
           path: ${{ steps.store.outputs.path }}
           key: pnpm-store-host-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
@@ -158,7 +163,7 @@ jobs:
         run: echo "prefix=stryker-incremental-${{ hashFiles('pnpm-lock.yaml', 'package.json', 'pnpm-workspace.yaml', '.github/workflows/ci.yml', 'stryker.config.json', 'vitest.config.ts', 'vitest.stryker.config.ts', 'tsconfig.json') }}-" >> "$GITHUB_OUTPUT"
       - name: 前の回の結果を戻す
         if: ${{ github.event_name == 'pull_request' }}
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@v6.1.0
         with:
           path: reports/stryker-incremental.json
           key: ${{ steps.incremental.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
@@ -171,7 +176,7 @@ jobs:
         id: mutation
         run: pnpm test:mutation --incremental
       - name: 次の回のために結果を残す
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@v6.1.0
         with:
           path: reports/stryker-incremental.json
           key: ${{ steps.incremental.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
@@ -181,7 +186,7 @@ jobs:
         run: pnpm test:mutation:floors
       # レポートの保存に失敗してもジョブは落とさない。ここで落とすと ci-ok が赤くなり、
       # **成果物のアップロードがマージを止める**という筋の通らない止まり方をする。
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: ${{ !cancelled() && steps.mutation.outcome != 'skipped' }}
         continue-on-error: true
         with:
@@ -236,13 +241,13 @@ jobs:
             run: pnpm test:ci off
     # 依存の入れ方は check と同じ（理由はそちらのコメント）。
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
       # ストアの場所は固定しない。pnpm は、ハードリンクを張れるよう、プロジェクトと同じマウントにストアを置く（コンテナの中では
       # /__w/.pnpm-store の下）。ハードリンクはマウントをまたげないので、固定するなら、ランナーがコンテナに作るマウント（/__w）の
       # パスを書くことになる。
-      - uses: pnpm/setup@v3
+      - uses: pnpm/setup@v3.2.0
         with:
           install: false
       - name: pnpm のストアの場所を調べる
@@ -252,7 +257,7 @@ jobs:
           echo "path=${store}" >> "$GITHUB_OUTPUT"
       - name: pnpm のストアを戻す
         id: store-cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@v6.1.0
         with:
           path: ${{ steps.store.outputs.path }}
           key: pnpm-store-container-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
@@ -262,7 +267,7 @@ jobs:
       # 残すのは storybook のレッグだけ。gzip で固める時間を、規約テストのレッグ（一番長い経路）に足さない。
       - name: pnpm のストアを残す
         if: ${{ matrix.id == 'storybook' && steps.store-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@v6.1.0
         with:
           path: ${{ steps.store.outputs.path }}
           key: ${{ steps.store-cache.outputs.cache-primary-key }}
@@ -290,7 +295,7 @@ jobs:
         env:
           WRANGLER_SEND_METRICS: "false"
       # artifact の名前はレッグごとに変える。同じ名前は2つ目から上げられず、continue-on-error で黙って消える。
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: ${{ !cancelled() && steps.tests.outcome == 'failure' && startsWith(matrix.id, 'e2e-') }}
         continue-on-error: true
         with:
@@ -348,14 +353,14 @@ jobs:
     # ジョブに concurrency は付けない。ワークフローの取り消しを防げると確かめられず、切れても途中の状態にならないため
     # （ワークフローの concurrency のコメント・rurino-nemo-fansite#157）。
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
-      - uses: pnpm/setup@v3
+      - uses: pnpm/setup@v3.2.0
         with:
           cache: true
       # 本番と同じく、花の株の素材を重ねて配る。artifact を上げる検査のジョブでは重ねない（RRNNM-44）。
-      - uses: ./.github/actions/private-assets
+      - uses: $/.github/actions/private-assets
         with:
           ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
       # プレビューは Issue rurino-nemo-fansite#27 で人に渡す URL なので、公開用と同じ実データの build に、未公開のもの（src/unreleased/）も入れて
@@ -398,13 +403,13 @@ jobs:
     # 次の push で alias が上書きされるので、途中で切れても自然に直る。ジョブに concurrency は付けない。ワークフローの
     # 取り消しと重なって何もしていなかったため（rurino-nemo-fansite#157）。
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
-      - uses: pnpm/setup@v3
+      - uses: pnpm/setup@v3.2.0
         with:
           cache: true
-      - uses: ./.github/actions/private-assets
+      - uses: $/.github/actions/private-assets
         with:
           ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
       # main のプレビューと同じ理由で、未公開のものも入れた pnpm build を配る。

@@ -35,12 +35,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
       # Node のバージョンは package.json の devEngines.runtime から決まる（ci.yml と同じ）。
       # スクリプトは .ts をそのまま import するので、型を剥がせる Node 26 が要る。
-      - uses: pnpm/setup@v3
+      - uses: pnpm/setup@v3.2.0
         with:
           cache: true
       - run: pnpm run playlists:check

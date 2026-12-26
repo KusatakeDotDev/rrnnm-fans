@@ -27,7 +27,7 @@ jobs:
     steps:
       - name: PR のメタデータを取る
         id: meta
-        uses: dependabot/fetch-metadata@v3
+        uses: dependabot/fetch-metadata@v3.1.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
