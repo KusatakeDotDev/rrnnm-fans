@@ -205,11 +205,11 @@ jobs:
     #
     # Playwright の Docker のドキュメントの例にある --user・--ipc=host は付けない。コンテナは root で動き（イメージがユーザーを
     # 決めておらず、GitHub Actions も --user を付けない）、Playwright は Chromium をもともと --no-sandbox・--disable-dev-shm-usage
-    # で起動する（playwright-core 1.63.0 の chromiumSwitches と、chromiumSandbox が true でないときの分岐）。
+    # で起動する（playwright-core 1.65.1 の chromiumSwitches と、chromiumSandbox が true でないときの分岐）。
     # Node はイメージのもの（24）ではなく、pnpm/setup が入れる package.json のバージョンを使う（下の「Node と pnpm が
     # package.json のバージョンで動いているか」で確かめる）。
     container:
-      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
     strategy:
       fail-fast: false
       matrix:
