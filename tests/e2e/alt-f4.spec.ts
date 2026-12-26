@@ -52,9 +52,10 @@ test("配信のウィンドウを閉じて数え、時間切れで止まる", as
       },
     });
   });
-  let images = 0;
+  // 回数ではなく URL で数える。page.route を使うと、Chromium 161 は先に読んだ画像も `<img>` に入れるときに取り直すため（PR #63）。
+  const images = new Set<string>();
   await page.route("https://i.ytimg.com/**", (route) => {
-    images++;
+    images.add(route.request().url());
     return route.fulfill({
       contentType: "image/svg+xml",
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"/>',
@@ -95,7 +96,7 @@ test("配信のウィンドウを閉じて数え、時間切れで止まる", as
   // サムネイルは取れたものからウィンドウに出るので、全部を取り終えてから始める。時計を止める前に待つのは、止めるときに進める10秒で、
   // 取っている途中の fetch の AbortSignal.timeout（Playwright の時計に従う）が切れ、取れる数が減るため（PR #18 の CI）。
   // 1回めの回の分と、始める前に置く1枚の分。
-  await expect.poll(() => images).toBe(VIDEOS_PER_ROUND + 1);
+  await expect.poll(() => images.size).toBe(VIDEOS_PER_ROUND + 1);
   await expect(start).toBeEnabled();
   // 一覧の全部ではなく、1回に出す数だけを取る。
   expect(oembeds).toBe(VIDEOS_PER_ROUND + 1);
