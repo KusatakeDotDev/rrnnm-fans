@@ -1,5 +1,8 @@
 import { defineConfig } from "vite-plus";
 
+const PURE =
+  "src/lib/ には純関数（DOM・fs・Astro に触らず、外のデータも取らないもの）だけを置く。触るものは src/components/・src/data/・src/integrations/ に置く";
+
 // Vite+ の lint と整形の設定だけを置く（ADR-0031）。Astro はこのファイルを読まないが、Storybook の Vite ビルダーは読み込むので、
 // Vite の設定はここに書かない（サイトは astro.config.mjs、Storybook は .storybook/main.ts に書く）。
 export default defineConfig({
@@ -10,6 +13,21 @@ export default defineConfig({
     // 型検査（typeCheck）は入れない。tsgo は TypeScript 7 で、pnpm typecheck の TypeScript 6 と2つになる（ADR-0031「型検査は、TypeScript 6 のまま」）。
     // 警告も止める。止めないと、CI が緑のまま警告が溜まる。要らなくなった disable も、Stylelint と同じく止める（ADR-0025「既知の例外は、行ごとに理由付きの disable コメントで書く」）。
     options: { typeAware: true, denyWarnings: true, reportUnusedDisableDirectives: "error" },
+    overrides: [
+      {
+        // ユニットテストとミューテーションテストの対象なので、純関数だけを置く（ADR-0003「層1 — 純関数だけを置く」）。
+        files: ["src/lib/**/*.ts"],
+        rules: {
+          "no-restricted-imports": ["error", { patterns: [{ regex: "^[^.]", message: PURE }] }],
+          "no-restricted-globals": [
+            "error",
+            ...["document", "window", "navigator", "localStorage", "fetch", "process"].map(
+              (name) => ({ name, message: PURE }),
+            ),
+          ],
+        },
+      },
+    ],
   },
   fmt: {
     ignorePatterns: [
