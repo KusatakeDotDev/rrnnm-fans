@@ -7,6 +7,7 @@
  * そのまま動かすため（Worker のバンドルは、関数の中に名前を残すための呼び出しを差し込む）。
  */
 import { NOTIFICATION_BODY, NOTIFICATION_TITLE, NOTIFICATION_URL } from "../src/data/notify";
+import { MQ_URL } from "../src/data/schedule";
 
 /**
  * - push は中身が無いので、決まった文を出す。Safari は、push を受けて通知を出さないと、通知の許可を取り消すので、
@@ -15,6 +16,8 @@ import { NOTIFICATION_BODY, NOTIFICATION_TITLE, NOTIFICATION_URL } from "../src/
  *   付けないと置き換えが音も振動も無く行われ、同じ文なので、新しく更新されたことに気づけないため
  * - `badge`（Android のステータスバーに出る）は、画像の形（アルファ）だけが使われ、1色で塗られる。favicon は背景の四角ごと
  *   塗られて四角になるので、四角を抜き、花がほかの形とつながらないよう周りを空けたもの（public/badge.png）を渡す
+ * - `image` に時刻のクエリを付けるのは、YouTube のエッジが、クエリ無しの URL に差し替える前の画像を返し続けうるため
+ *   （ADR-0004「サムネイルの URL にクエリを付ける」）
  * - `fetch` は受けない。ページの配り方を変えないため（スコープにはページを置かない。SERVICE_WORKER_SCOPE）
  * - 新しいバージョンは、待たずに入れ替える（skipWaiting）。ページのリクエストを受けないので、入れ替えても開いているページは変わらない
  */
@@ -25,6 +28,7 @@ self.addEventListener('push', (event) => {
     body: ${JSON.stringify(NOTIFICATION_BODY)},
     icon: '/favicon-192.png',
     badge: '/badge.png',
+    image: ${JSON.stringify(`${MQ_URL}?t=`)} + Date.now(),
     lang: 'ja',
     tag: 'schedule',
     renotify: true,
