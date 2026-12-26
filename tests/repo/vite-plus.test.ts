@@ -11,8 +11,7 @@ import { versions } from "vite-plus/versions";
  *
  * Vitest は peer の Vite ごとに別のものとして入る。2つ入ると、テストのファイルが vite-plus/test で登録する先と、
  * Stryker が回す Vitest が別になる。Dependabot は vite-plus と vitest・@vitest/* を別々に上げうるので、ずれた PR はここで落ちる。
- * Vite を vite-plus-core に差し替えたので、peer の Vite の範囲は pnpm に見させていない（pnpm-workspace.yaml の
- * peerDependencyRules）。中の Vite がその範囲に入るかは、ここで見る。
+ * peer の範囲から外れても pnpm install は警告だけで通るので、中の Vite がその範囲に入るかは、ここで見る。
  */
 
 // ほかの tests/repo のテスト（playwright-image.test.ts など）と同じ形。

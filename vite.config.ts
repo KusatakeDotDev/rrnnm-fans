@@ -19,6 +19,8 @@ export default defineConfig({
       "**/*.md",
       // JSX のコメント（{/* */}）の * を _ に書き換えて壊す。
       "**/*.mdx",
+      // テンプレートの改行を足し引きするので、インラインの要素のあいだの空白が変わり、表示がずれうる。
+      "**/*.astro",
       // scripts/skeb-summary.ts が JSON.stringify で書き出すので、整形すると書き出すたびに差分が出る。
       "src/data/skeb-summaries.json",
     ],
