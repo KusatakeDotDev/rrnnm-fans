@@ -7,7 +7,7 @@
  * そのまま動かすため（Worker のバンドルは、関数の中に名前を残すための呼び出しを差し込む）。
  */
 import { NOTIFICATION_BODY, NOTIFICATION_TITLE, NOTIFICATION_URL } from "../src/data/notify";
-import { DEFAULT_URL } from "../src/data/schedule";
+import { MQ_URL } from "../src/data/schedule";
 
 /**
  * - push は中身が無いので、決まった文を出す。Safari は、push を受けて通知を出さないと、通知の許可を取り消すので、
@@ -28,7 +28,7 @@ self.addEventListener('push', (event) => {
     body: ${JSON.stringify(NOTIFICATION_BODY)},
     icon: '/favicon-192.png',
     badge: '/badge.png',
-    image: ${JSON.stringify(`${DEFAULT_URL}?t=`)} + Date.now(),
+    image: ${JSON.stringify(`${MQ_URL}?t=`)} + Date.now(),
     lang: 'ja',
     tag: 'schedule',
     renotify: true,

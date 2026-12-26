@@ -29,8 +29,8 @@ export const MAXRES_URL = `https://i.ytimg.com/vi/${SCHEDULE_VIDEO_ID}/maxresdef
  */
 export const HQ_URL = `https://i.ytimg.com/vi/${SCHEDULE_VIDEO_ID}/hqdefault.jpg`;
 
-/** 更新の通知に載せる画像（120×90。ADR-0035「通知に、サムネイルを載せる」）。 */
-export const DEFAULT_URL = `https://i.ytimg.com/vi/${SCHEDULE_VIDEO_ID}/default.jpg`;
+/** 更新の通知に載せる画像（320×180。ADR-0035「通知に、サムネイルを載せる」）。 */
+export const MQ_URL = `https://i.ytimg.com/vi/${SCHEDULE_VIDEO_ID}/mqdefault.jpg`;
 
 /**
  * サムネイルの URL のクエリ `t` が変わる間隔。番号は端末の時計から作るので、時計のずれた端末では外れうる

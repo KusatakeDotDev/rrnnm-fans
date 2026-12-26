@@ -135,13 +135,13 @@ describe("Service Worker の中身", () => {
   });
 
   // クエリが無いか、いつも同じだと、YouTube のエッジに残った前の週の画像が載りうる（ADR-0004）。
-  it("通知に、予定の動画の default.jpg を、push を受けた時刻のクエリを付けて載せる", async () => {
+  it("通知に、予定の動画の mqdefault.jpg を、push を受けた時刻のクエリを付けて載せる", async () => {
     const { calls, dispatch } = install();
     const before = Date.now();
     await dispatch("push", { data: null });
     const image = new URL((calls[0]![2] as { image: string }).image);
     expect(image.origin + image.pathname).toBe(
-      `https://i.ytimg.com/vi/${SCHEDULE_VIDEO_ID}/default.jpg`,
+      `https://i.ytimg.com/vi/${SCHEDULE_VIDEO_ID}/mqdefault.jpg`,
     );
     const t = Number(image.searchParams.get("t"));
     expect(t).toBeGreaterThanOrEqual(before);
