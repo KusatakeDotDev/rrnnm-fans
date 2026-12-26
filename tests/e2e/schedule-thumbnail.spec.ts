@@ -194,11 +194,20 @@ test("5分たってタブに戻ると、前の画像を消さずに t を付け�
   await expect.poll(() => drawn(page)).toBe(true);
   const before = await shown(page);
 
-  // src が替わった瞬間に、もう描ける画像になっているか（前の画像が消えて、枠の地が見えないか）を残す。
+  // src が替わった瞬間に、同じ URL の画像のデコードが済んでいるか（前の画像が消えて、枠の地が見えないか）を残す。
+  // img.complete では見られない。page.route を使うと、Chromium 161 は先に読んだ画像を使い回さずに取り直すため（PR #63）。
   await page.locator(thumbnail).evaluate((img: HTMLImageElement) => {
     const swaps: boolean[] = [];
     (window as unknown as { swaps: boolean[] }).swaps = swaps;
-    new MutationObserver(() => swaps.push(img.complete && img.naturalWidth > 0)).observe(img, {
+    const decoded = new Set<string>();
+    // oxlint-disable-next-line typescript/unbound-method -- 差し替える前のものを取っておき、call で this を渡して呼ぶ
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = async function (this: HTMLImageElement) {
+      const { src } = this;
+      await decode.call(this);
+      decoded.add(src);
+    };
+    new MutationObserver(() => swaps.push(decoded.has(img.src))).observe(img, {
       attributes: true,
       attributeFilter: ["src"],
     });
@@ -209,7 +218,7 @@ test("5分たってタブに戻ると、前の画像を消さずに t を付け�
   await page.clock.fastForward("05:00");
   await returnToTab();
   await expect.poll(async () => (await shown(page)).t).not.toBe(before.t);
-  expect(await drawn(page)).toBe(true);
+  await expect.poll(() => drawn(page)).toBe(true);
   expect(await page.evaluate(() => (window as unknown as { swaps: boolean[] }).swaps)).toEqual([
     true,
   ]);
@@ -263,7 +272,7 @@ test("最初の画像を待っているあいだに付け直したら、付け�
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   // 付け直した画像に替わり、data-loading も外れる（最初の画像はまだ届いていない）。
   await expect.poll(async () => (await shown(page)).t).not.toBe(first);
-  expect(await drawn(page)).toBe(true);
+  await expect.poll(() => drawn(page)).toBe(true);
   await expect(img).not.toHaveAttribute("data-loading");
   expect(errors).toEqual([]);
 });
