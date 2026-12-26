@@ -17,7 +17,7 @@
 
 ## 手元で動かす
 
-[pnpm](https://pnpm.io/installation) を入れておきます。使う Node.js と pnpm のバージョンは `package.json` の `devEngines` に書いてあり、pnpm が自動で取ってきます。このリポジトリの中では、npm（`npm`・`npx`）は `devEngines` に止められて動きません。
+[pnpm](https://pnpm.io/installation) を入れておきます。使う pnpm のバージョンは `package.json` の `devEngines` に書いてあり、pnpm が自動で取ってきます。Node.js は、`devEngines` に書いた範囲のものを自分で入れておきます（pnpm で入れるなら `pnpm runtime set node <バージョン> -g`）。範囲に無いバージョンだと、pnpm がエラーで止めます。このリポジトリの中では、npm（`npm`・`npx`）は `devEngines` に止められて動きません。
 
 ```sh
 pnpm install
