@@ -7,6 +7,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # 公開直後の不正なバージョンを避けるため、公開から3日待つ（セキュリティアップデートには効かない）。
+    cooldown:
+      default-days: 3
     open-pull-requests-limit: 5
     # 1PR にまとめる。3年後に npm install が通ることを優先する方針（ADR-0001）では、
     # 更新を細切れに眺めるより、月1でまとめて CI に通すほうが実態に合う。
@@ -33,6 +36,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 3
     groups:
       actions:
         patterns: ["*"]
