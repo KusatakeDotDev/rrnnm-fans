@@ -12,6 +12,7 @@ import {
   SERVICE_WORKER_PATH,
   SERVICE_WORKER_SCOPE,
 } from "../../src/data/notify";
+import { SCHEDULE_VIDEO_ID } from "../../src/data/schedule";
 import { type Env, handle } from "../../worker/index";
 import { SERVICE_WORKER_SOURCE } from "../../worker/service-worker";
 
@@ -124,12 +125,27 @@ describe("Service Worker の中身", () => {
           body: NOTIFICATION_BODY,
           icon: "/favicon-192.png",
           badge: "/badge.png",
+          image: expect.any(String),
           lang: "ja",
           tag: "schedule",
           renotify: true,
         },
       ],
     ]);
+  });
+
+  // クエリが無いか、いつも同じだと、YouTube のエッジに残った前の週の画像が載りうる（ADR-0004）。
+  it("通知に、予定の動画の default.jpg を、push を受けた時刻のクエリを付けて載せる", async () => {
+    const { calls, dispatch } = install();
+    const before = Date.now();
+    await dispatch("push", { data: null });
+    const image = new URL((calls[0]![2] as { image: string }).image);
+    expect(image.origin + image.pathname).toBe(
+      `https://i.ytimg.com/vi/${SCHEDULE_VIDEO_ID}/default.jpg`,
+    );
+    const t = Number(image.searchParams.get("t"));
+    expect(t).toBeGreaterThanOrEqual(before);
+    expect(t).toBeLessThanOrEqual(Date.now());
   });
 
   // 画像が無くても通知は出て、既定のアイコンに替わるだけなので、パスの書き違いに気づけない。
