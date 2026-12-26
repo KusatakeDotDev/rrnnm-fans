@@ -30,7 +30,7 @@ jobs:
     name: 本番デプロイ
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
     defaults:
       run:
         shell: bash
