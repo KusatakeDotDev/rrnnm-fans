@@ -198,7 +198,7 @@
      ------------------------------------------------------------------------- */
 
   /* 本文。先頭の2つは webfont（src/styles/fonts.css）と、読み込みを待つあいだの端末の書体（src/styles/font-fallback.css）。
-     その後ろは、どちらも使えないとき（どちらも読まない Storybook と同期先、local() が当たらない端末）の並び。 */
+     その後ろは、どちらも使えないとき（どちらも読まない Storybook、local() が当たらない端末）の並び。 */
   --font-sans:
     "Zen Maru Gothic",
     "Zen Maru Gothic Fallback",

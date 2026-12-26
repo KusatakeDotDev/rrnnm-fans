@@ -47,7 +47,7 @@ skeb-icon.svg
 使いたい場合は、上の配布元から入手し、各社のガイドラインや条件に従ってください。
 
 このサイトのデザインのためだけに、非公開のデザインツール（Claude Design のプロジェクト）へ
-複製している（.design-sync/site-assets.ts）。そこでもフッター（SiteFooter）の中でだけ使い、
+複製している。そこでもフッター（SiteFooter）の中でだけ使い、
 色や形は変えない。
 
 About the files in this folder:

@@ -4,8 +4,8 @@
  * 表は src/styles/tokens.css を読んで組み立てる。**値を書き写さない** — 色の literal は
  * tokens.css の1箇所にしか無い（docs/DESIGN.md §4 / Issue rurino-nemo-fansite#5）。トークンを足せば表にも自動で出る。
  *
- * src/components に置かない。あそこの .tsx は全部がコンポーネントとして数えられ、story と同期への登録を求められる
- * （tests/repo/story-coverage.test.ts・tests/repo/design-sync.test.ts）。
+ * src/components に置かない。あそこの .tsx は全部がコンポーネントとして数えられ、story を求められる
+ * （tests/repo/story-coverage.test.ts）。
  */
 import { parseCustomProperties, resolve } from "../../src/lib/tokens";
 import tokensCss from "../../src/styles/tokens.css?raw";

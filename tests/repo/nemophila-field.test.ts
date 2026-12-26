@@ -11,7 +11,7 @@ import { SNAPSHOT_IMAGE_ITEM } from "../../src/components/field-snapshot";
  * 前回の畑の絵を敷くスクリプト（SNAPSHOT_SCRIPT）を出すのは、ラッパー専用の `NemophilaFieldWithSnapshot` だけ。
  *
  * 敷くスクリプトだけが出て、絵を外すラッパーのスクリプト（mountField）が無いと、敷いた絵が残り続ける。
- * Claude Design に同期するのは default export の方なので、そちらは出さない
+ * story が描くのは default export の方なので、そちらは出さない
  * （docs/adr/0011-react-components-for-design-sync.md「スクリプトの扱い」）。
  * ラッパーを通した出力は層3（tests/artifact/build-output.spec.ts）が見る。ここはラッパーを通さない形を、対にして見る。
  */
@@ -22,7 +22,7 @@ const render = (component: typeof NemophilaField) =>
 const SNAPSHOT = `sessionStorage.getItem('${SNAPSHOT_IMAGE_ITEM}')`;
 
 describe("src/components/NemophilaField.tsx — 前回の絵を敷くスクリプト", () => {
-  it("同期する default export は、敷くスクリプトを出さない", () => {
+  it("story で描く default export は、敷くスクリプトを出さない", () => {
     const html = render(NemophilaField);
     expect(html).not.toContain("<script");
     expect(html).not.toContain(SNAPSHOT);

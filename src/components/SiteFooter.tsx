@@ -41,7 +41,7 @@ import {
   BRAND_X,
   BRAND_YOUTUBE,
   LOGO_WHITE_OUTLINED,
-} from "@site-assets";
+} from "./site-assets";
 
 import { cx } from "../lib/cx";
 import { OFFICIAL } from "../data/official";

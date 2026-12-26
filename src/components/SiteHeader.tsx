@@ -21,7 +21,7 @@
  * （docs/adr/0011-react-components-for-design-sync.md「props の決まり」）。
  */
 import type { HTMLAttributes } from "react";
-import { LOGO_OUTLINED, LOGO_WHITE_OUTLINED } from "@site-assets";
+import { LOGO_OUTLINED, LOGO_WHITE_OUTLINED } from "./site-assets";
 
 import { cx } from "../lib/cx";
 import styles from "./SiteHeader.module.css";
@@ -65,10 +65,8 @@ export default function SiteHeader({
         />
         {overlay && (
           /* 隠れている間（夜の畑の上以外）も読み込まれる（display: none でも <img> は取りに行く）。
-             loading="lazy" は付けない。付けると隠れている間は読み込まれず、その画像の decode() が
-             いつまでも終わらない。同期のスクリーンショット比較（.design-sync/NOTES.md）がそこで止まった。
-             スクリーンショット比較のスクリプトは同期の道具のもの（.ds-sync/ に毎回入れる）で、このリポジトリでは直せない。
-             代わりに、トップを開くたびにこの SVG（6.5KB）を1回余分に取りに行くことを受け入れた（PR rurino-nemo-fansite#113）。 */
+             loading="lazy" は付けない。付けると隠れている間は読み込まれず、その画像の decode() を待つ道具が止まる。
+             代わりに、トップを開くたびにこの SVG（6.5KB）を1回余分に取りに行く（PR rurino-nemo-fansite#113）。 */
           <img
             className={cx(styles.logo, styles.logoWhite)}
             src={LOGO_WHITE_OUTLINED}

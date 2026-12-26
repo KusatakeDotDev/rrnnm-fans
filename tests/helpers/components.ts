@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-// ADR-0018: 未公開のReactコンポーネントもStorybook・同期登録の網羅対象にする。
+// ADR-0018: 未公開の React のコンポーネントも、story の網羅の対象にする。
 export const componentPaths = ["src/components", "src/unreleased"]
   .flatMap((dir) => {
     const root = fileURLToPath(new URL(`../../${dir}/`, import.meta.url));

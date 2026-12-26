@@ -68,7 +68,6 @@ pnpm dev
 | `tests/e2e/` | ページごとの機能のテスト（Playwright） |
 | `tests/artifact/` | ビルド成果物の中身の検査（Playwright。ブラウザは使いません） |
 | `scripts/` | ビルド・デプロイ・非公開のリポジトリの取得などのスクリプト |
-| `.design-sync/` | コンポーネントを Claude Design に同期するための設定 |
 | `.github/` | CI のワークフロー・Dependabot の設定・Issue と Pull Request のテンプレート |
 
 ## CI のビルドと、本番に配るビルド

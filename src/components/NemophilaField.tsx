@@ -7,7 +7,7 @@
  *
  * **ここは見た目だけ。** 畑を描くスクリプト（`mountField`）はラッパーの NemophilaField.astro が持つ
  * （ADR-0011「スクリプトの扱い」）。これ（default export）を直に置くと、CSS のグラデーションの畑のまま止まり、
- * 見出しもすぐ出る（Claude Design の見本ではそれで足りる）。スクリプトはコンポーネントの中を `data-field*` で探すので、
+ * 見出しもすぐ出る（story ではそれで足りる）。スクリプトはコンポーネントの中を `data-field*` で探すので、
  * ここの `data-*` 属性の名前はラッパーのスクリプトと対。
  *
  * **状態は `data-state` で持つ**（ふだん `day` ／配信前 `soon` ／配信中 `live`）。
@@ -75,7 +75,7 @@ interface NemophilaFieldProps extends Omit<HTMLAttributes<HTMLElement>, "dangero
  * 本物より先に出したいので、ここだけ読み込みを待たないスクリプトにする（バンドルされる <script> は HTML を読み終えてから走る）。
  * JS が無い・WebGL2 が無いときは何もせず、CSS の畑のまま。
  * **ラッパー専用の `NemophilaFieldWithSnapshot`（下）だけが出す。** 外すスクリプトが無いところで敷くと、絵が残り続ける。
- * 出すかどうかを props にしないのは、props が Claude Design に同期する API（NemophilaFieldProps）に出るため。
+ * 出すかどうかを props にしないのは、外すスクリプトの無いところでも出せてしまうため。
  *
  * **root の最初の子に置く**（`parentElement` で root を取る）。書き出された HTML のその場で走る。
  * 中に `<` を書かない（検査がスクリプトの終わりを `<` で見分ける）。
@@ -135,13 +135,13 @@ const SNAPSHOT_SCRIPT = `
     })(document.currentScript && document.currentScript.parentElement);
   `;
 
-/** Claude Design に同期する形。前回の絵を敷くスクリプトは出さない。 */
+/** story で描く形。前回の絵を敷くスクリプトは出さない。 */
 export default function NemophilaField(props: NemophilaFieldProps) {
   return renderField(props, false);
 }
 
 /**
- * **ラッパー（NemophilaField.astro）専用。同期しない**（.design-sync/entry.ts は default だけを書き出す）。
+ * **ラッパー（NemophilaField.astro）専用。**
  * 前回の絵を敷くスクリプトを root の最初の子に出す。絵を外すラッパーのスクリプトと組でしか使わない。
  */
 export function NemophilaFieldWithSnapshot(props: NemophilaFieldProps) {

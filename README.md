@@ -38,7 +38,7 @@ Pull Request は、今のところお受けしていません。
 ## 技術
 
 - [Astro](https://astro.build/) で静的なページを書き出し、[Cloudflare Workers](https://developers.cloudflare.com/workers/static-assets/)（Static Assets）で配信しています
-- コンポーネントは React（`.tsx`）で書いていますが、使うのはビルドのときだけで、ブラウザには React を配っていません。同じコンポーネントを Claude Design（デザインツール）に同期して、見た目を作るためです
+- コンポーネントは React（`.tsx`）で書いていますが、使うのはビルドのときだけで、ブラウザには React を配っていません。同じコンポーネントを Storybook でも描いて、アクセシビリティを検査しています
 - トップのネモフィラ畑は、ライブラリを使わずに WebGL2 で描いています
 - テストは [Vite+](https://viteplus.dev/)（Vitest）・Playwright・Storybook で、ミューテーションテストに Stryker を使っています
 - JS・TS の lint と整形は Vite+（Oxlint・Oxfmt）、CSS の lint は Stylelint です
