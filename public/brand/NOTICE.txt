@@ -46,10 +46,6 @@ skeb-icon.svg
 これらのファイルを取り出して、ほかの用途に使ったり配ったりしないでください。
 使いたい場合は、上の配布元から入手し、各社のガイドラインや条件に従ってください。
 
-このサイトのデザインのためだけに、非公開のデザインツール（Claude Design のプロジェクト）へ
-複製している。そこでもフッター（SiteFooter）の中でだけ使い、
-色や形は変えない。
-
 About the files in this folder:
 These are the official icons/logos of YouTube (Google LLC), X (X Corp), Marshmallow
 (Diver Down Inc.), BOOTH (pixiv Inc.) and Skeb (Skeb Inc.), obtained from each service's
@@ -57,5 +53,3 @@ brand resources (for Skeb, the vector data on its official website) and used unm
 (the YouTube icon is only converted from the distributed .ai to SVG) to link to the
 official accounts in the site footer. They are trademarks or logos of their respective
 owners and are NOT covered by this repository's LICENSE. This site is not affiliated with these services.
-For designing this site only, copies are also placed in a private design tool (a Claude Design
-project), where they are likewise used only in the site footer and are not modified.
