@@ -109,7 +109,7 @@ export default {
       ["custom-media"],
       {
         message: msg(
-          "@custom-media は使わない。どのブラウザもまだ読まず、同期の esbuild は黙って通す",
+          "@custom-media は使わない。どのブラウザもまだ読まない",
           "`@custom-media` は使わず、ブレークポイントは決まった値で書く",
         ),
       },
@@ -194,7 +194,7 @@ export default {
                 "レイヤーは5つにし、pages を最後の手段にする",
               )
             : msg(
-                "コンテナに名前を付けず、container-type だけを書く。サイトの CSS Modules はコンテナの名前をローカルにせず、同期の esbuild はファイルごとにローカルにするので、効く範囲がサイトと同期で変わる",
+                "コンテナに名前を付けず、container-type だけを書く。CSS Modules はコンテナの名前をローカルにしないので、名前が全部のコンポーネントで共有になる",
                 "置かれた幅に合わせるときは `@container` にし、root をコンテナにする",
               ),
       },

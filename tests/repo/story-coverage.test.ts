@@ -9,8 +9,8 @@ import { componentPathByName } from "../helpers/components";
  *
  * **一覧の価値は網羅にしかない。** 1個でも story の無いコンポーネントがあると、
  * 「ここを見れば使えるものが分かる」が成り立たなくなり、一覧を読む理由が消える。
- * story はコンポーネントの検査（`pnpm test:storybook` の axe）と Claude Design への同期の見本も兼ねるので、
- * 書き忘れるとそのコンポーネントだけ検査からも同期の見本からも黙って抜ける。人が更新を覚えている前提の
+ * story はコンポーネントの検査（`pnpm test:storybook` の axe）も兼ねるので、
+ * 書き忘れるとそのコンポーネントだけ検査から黙って抜ける。人が更新を覚えている前提の
  * 一覧は必ず腐るので、ここで機械に守らせる。
  *
  * tests/helpers/dist.ts の「ルートを列挙しない」と同じ考え方で、
@@ -54,7 +54,7 @@ describe("stories/ — コンポーネントの story", () => {
 
   it("story は、同じ名前のコンポーネントを import して component に渡している", () => {
     // ファイルの名前だけ合っていて別のコンポーネントを描いていると、そのコンポーネントは Storybook の一覧で
-    // 別の名前の下に並び、同期でも見本が付かない。
+    // 別の名前の下に並ぶ。
     const mismatched = components
       .filter((name) => stories.includes(storyOf(name)))
       .filter((name) => {

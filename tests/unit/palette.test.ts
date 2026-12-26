@@ -280,7 +280,7 @@ describe("docs/DESIGN.md §4 — 書体", () => {
   });
 
   it("webfont は src/styles/fonts.css にだけ置く", () => {
-    // Storybook と同期先は layers.css・tokens.css・global.css を読み、fonts.css は読まない（.storybook/preview.ts）。
+    // Storybook は layers.css・tokens.css・global.css を読み、fonts.css は読まない（.storybook/preview.ts）。
     // ここに webfont を書くと、読まないはずの場所に数 MB のチャンクが付いていく。
     // **コメントは外してから見る。** 規約を説明した文章そのものに反応させない。
     for (const css of ["src/styles/layers.css", "src/styles/tokens.css", "src/styles/global.css"]) {

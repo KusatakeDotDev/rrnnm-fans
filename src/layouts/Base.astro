@@ -123,7 +123,7 @@ const pageLinks = PAGE_LINKS.filter((link) => isRouteVisible(link.href));
   @layer layout {
     /* フッターを画面の下端に置く。中身が短いページでも、フッターの下に地を残さない。body を縦の flex にし、main が余りを埋める。
        ヘッダー（.container）が中身の幅に縮まないのは、.container の width: 100% による（src/styles/global.css）。
-       global.css に書かないのは、Storybook と Claude Design への同期も global.css を読むため（どちらもこのレイアウトを使わない）。
+       global.css に書かないのは、Storybook も global.css を読むため（このレイアウトを使わない）。
 
        高さは svh（スマートフォンでアドレスバーが出ているときのビューポートの高さ）。
        vh はバーを隠したときの高さで、バーが出ているあいだは画面より長く、フッターの下端が画面の外に出る。

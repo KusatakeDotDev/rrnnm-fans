@@ -6,7 +6,7 @@
  *
  * **データは受け取るだけで、取りに行かない。** 取得はビルド時の fetch で、React のコンポーネントの中では
  * 待てない（`@astrojs/react` のレンダラは async のコンポーネントを描けない）。取るのはラッパーの
- * ScheduleCard.astro（ページはそちらを読む）。Claude Design の見本では、ここに
+ * ScheduleCard.astro（ページはそちらを読む）。story では、ここに
  * 作り物の `schedule` を渡せば描ける。
  *
  * **画像の URL は、ページを開いたときにスクリプトが決める**（下の `LOAD_THUMBNAIL`。理由は
@@ -22,11 +22,9 @@ import { T_WINDOW_MS, WATCH_URL as watchUrl } from "../data/schedule";
 import YouTubeThumbnail from "./YouTubeThumbnail.tsx";
 
 /**
- * `schedule` の型は、ここに中身の見える形で書く（名前の付いた型にしない）。
- * 同期（Claude Design）の変換は名前の付いた型を展開せず、名前だけを渡してしまうため。
- * 取る側（schedule-oembed.ts）はこの型から `ScheduleData` を作るので、型は1か所にしか無い。
+ * 取る側（schedule-oembed.ts）は `schedule` の型から `ScheduleData` を作るので、型は1か所にしか無い。
  * 取るのはビルド時で、schedule-oembed.ts は fetch を持つ。このコンポーネントからは読まない
- * （読むと同期のバンドルにまで取得のコードが入る）。
+ * （読むと story のバンドルにまで取得のコードが入る）。
  */
 export interface ScheduleCardProps {
   /** ビルド時に取った oEmbed とサムネイル。取れなかったときは `null`（リンクだけの表示に落ちる）。 */
@@ -218,7 +216,7 @@ export default function ScheduleCard({ schedule }: ScheduleCardProps) {
         <YouTubeThumbnail>
           {/* タイトルは下のキャプションで見えているので alt="" でよい。
               loading="lazy" は、元の URL をプリロードスキャナーに先に取らせないために付ける。直後のスクリプトが
-              ?t= 付きに替えてから eager に戻す（上の LOAD_THUMBNAIL）。見本（Claude Design・Storybook）では
+              ?t= 付きに替えてから eager に戻す（上の LOAD_THUMBNAIL）。story では
               スクリプトを置かないので lazy のままになるが、見本の側で lazy を写す理由は無い。 */}
           <img
             src={thumbnail.url}
@@ -227,7 +225,7 @@ export default function ScheduleCard({ schedule }: ScheduleCardProps) {
             height={thumbnail.height}
             alt=""
           />
-          {/* サーバーで描くとき（Astro のビルド）だけ置く。ブラウザの React（Claude Design・Storybook の見本）で描いた
+          {/* サーバーで描くとき（Astro のビルド）だけ置く。ブラウザの React（story）で描いた
               <script> は動かず、React 19 の開発版が console.error を出すだけ。サイトはクライアントアイランドを
               持たない（docs/adr/0011）ので、サイトの出力は変わらない。 */}
           {typeof document === "undefined" && (
