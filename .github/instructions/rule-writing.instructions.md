@@ -8,6 +8,15 @@ CLAUDE.md・`.claude/`・`.github/` の指示ファイル・docs に、ルール
 
 ## 決まりの置き場所
 
+### 文章のルールにする前に、書かずに済むかを見る
+
+文章のルールは、長くなるほど守られにくく、守ったかも機械では確かめられないため。
+
+- 機械で見分けられるものは、lint（`vite.config.ts` の Oxlint・`stylelint.config.mjs`）・テスト・`.claude/settings.json` の permissions か hook で守り、なぜは違反のメッセージかそばのコメントに書く
+- コードや設定を読めば分かることと、「丁寧に」「必ず確認する」のような一般の心がけは書かない
+- 守られないルールに、強調（IMPORTANT・絶対に）や例を足さない。短くするか、機械で守るほうに移す
+- 出どころ: RRNNM-36・https://claude.dev/blog/rethinking-claude-code-best-practices/
+
 ### 決まりは、誰が当てはめるかと、いつ当てはめるかで分けて置く
 
 | 決まり | 置き場所 |

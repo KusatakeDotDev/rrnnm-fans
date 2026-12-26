@@ -1,4 +1,14 @@
 {
+  "permissions": {
+    "deny": [
+      "Bash(pnpm run deploy *)",
+      "Bash(pnpm exec wrangler deploy *)",
+      "Bash(wrangler deploy *)",
+      "PowerShell(pnpm run deploy *)",
+      "PowerShell(pnpm exec wrangler deploy *)",
+      "PowerShell(wrangler deploy *)"
+    ]
+  },
   "enabledPlugins": {
     "cloudflare@cloudflare": true
   },
