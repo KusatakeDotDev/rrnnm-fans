@@ -7,7 +7,7 @@ description: PR のレビューを頼む・頼み直すとき、PR についた 
 
 ## レビューの実行手順と指示を分ける
 
-レビューは Copilot を使う。再依頼は承認済みの範囲で PR の Copilot レビュー操作から行い、対象コミットのレビュー結果で完了を確認する。切替記録と復元は `docs/COPILOT_REVIEW_MIGRATION.md` を参照する。
+レビューは Copilot を使う。再依頼は、ユーザーが PR の画面（Reviewers の Copilot の再依頼ボタン）から行う。エージェントは自分で依頼せず、再依頼が要ることをユーザーに伝える。エージェントからの依頼（GitHub MCP・REST・`gh pr edit --add-reviewer`）は、成功と返ってもレビューが始まらないため（rurino-nemo-fansite#293・rurino-nemo-fansite#294・#8。見直す条件: エージェントからの依頼でレビューが始まるようになったとき）。完了は、対象コミットのレビュー結果で確認する。切替記録と復元は `docs/COPILOT_REVIEW_MIGRATION.md` を参照する。
 
 - **見送り・対象外の判断と理由は PR 本文の「決めたこと・やらないこと」に残す。** 解決済みのスレッドだけに置くと次のレビューで見落とされやすいため（rurino-nemo-fansite#115）。
 
