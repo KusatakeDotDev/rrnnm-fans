@@ -27,8 +27,8 @@ catalog:
   "@storybook/addon-docs": ^10.6.5
   "@storybook/addon-vitest": ^10.6.5
   "@storybook/react-vite": ^10.6.5
-  "@stryker-mutator/core": ^10.2.0
-  "@stryker-mutator/vitest-runner": ^10.2.0
+  "@stryker-mutator/core": ^10.3.0
+  "@stryker-mutator/vitest-runner": ^10.3.0
   "@types/node": ^26.6.12
   "@types/react": ^19.3.4
   "@types/react-dom": ^19.3.0
@@ -41,7 +41,7 @@ catalog:
   # RemoveWhen: コンポーネントのテストを、Vitest のブラウザーモードで回さなくなったとき
   "@vitest/browser-playwright": 5.1.2
 
-  astro: ^7.5.3
+  astro: ^7.5.4
   fast-check: ^4.10.2
 
   # Why: CI のイメージのタグ（ci.yml の container:）と同じバージョンにする（ADR-0013 の決定）
@@ -60,7 +60,7 @@ catalog:
 
   # Why: 下限の iOS 18 で読めない CSS の機能を、書いたときに止める（ADR-0025「下限で読めない機能は、Baseline 2024 で lint する」）
   # RemoveWhen: Stylelint が Baseline のルールを組み込みにしたとき（ADR-0025「見直す条件」）
-  stylelint-plugin-use-baseline: ^1.5.0
+  stylelint-plugin-use-baseline: ^1.6.0
 
   # Why: メジャーを 6 に留める（.github/dependabot.yml の ignore。ADR-0003「TypeScript は 6 系に留める」）
   # RemoveWhen: ADR-0003「TypeScript は 6 系に留める」の見直しの条件を満たしたとき
