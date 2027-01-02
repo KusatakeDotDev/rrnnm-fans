@@ -118,7 +118,17 @@ const GROUPS = [
     </div>
 
     <div class="share">
-      <button type="button" data-cubes-share>この形を共有</button>
+      {/* 画像を渡せる共有の画面がある端末では、スクリプトが下の3つと入れ替える。 */}
+      <button type="button" data-cubes-share hidden>この形を共有</button>
+      <div role="group" aria-labelledby="cubes-share" data-cubes-links>
+        <p class="name" id="cubes-share">この形を共有</p>
+        <div class="links">
+          <button type="button" aria-describedby="cubes-post" data-cubes-post>X にポスト</button>
+          <button type="button" data-cubes-save>画像を保存</button>
+          <button type="button" data-cubes-copy>URL をコピー</button>
+        </div>
+        <p class="note" id="cubes-post">「X にポスト」を押すと、画像をコピーして X を開きます。投稿の画面に貼り付けてください。</p>
+      </div>
       <p role="status" data-cubes-message></p>
     </div>
     <p class="sr-only" role="status" data-cubes-cursor></p>
@@ -165,6 +175,7 @@ const GROUPS = [
     type Side,
     type Tool,
   } from '../../lib/4x4x4';
+  import { drawShareImage } from './_4x4x4/share-image';
 
   /** ドラッグの 1px で回る角度（ラジアン）。 */
   const TURN = 0.01;
@@ -553,19 +564,63 @@ const GROUPS = [
   root.querySelector('[data-cubes-fill]')!.addEventListener('click', () => commit(filledBoard(chosen('color') as Color)));
   root.querySelector('[data-cubes-clear]')!.addEventListener('click', () => commit(filledBoard(null)));
 
-  root.querySelector('[data-cubes-share]')!.addEventListener('click', async () => {
-    const url = shareUrl();
-    // パソコンの共有の画面は、コピーより手数が増えるため、指で使う端末でだけ出す。
-    if ('share' in navigator && matchMedia('(hover: none)').matches) {
-      try {
-        await navigator.share({ title: document.title, url });
-        return;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') return;
-      }
-    }
+  const shareImage = (): Promise<Blob> => {
+    const side = root.querySelector<HTMLInputElement>('input[name="side"]:checked')!;
+    return drawShareImage(root, {
+      board,
+      camera: ANGLE,
+      side: side.value as Side,
+      sideLabel: side.labels![0]!.textContent.trim(),
+      arrow: arrow(side.value as Side),
+    });
+  };
+  const IMAGE_NAME = '4x4x4.png';
+  const TITLE = '言い訳キューブ';
+
+  const shareButton = root.querySelector<HTMLButtonElement>('[data-cubes-share]')!;
+  // パソコンの共有の画面は手数が増えるため、指で使う端末でだけ使う。
+  shareButton.hidden = !(
+    matchMedia('(hover: none)').matches && navigator.canShare?.({ files: [new File([], IMAGE_NAME, { type: 'image/png' })] })
+  );
+  root.querySelector<HTMLElement>('[data-cubes-links]')!.hidden = !shareButton.hidden;
+  shareButton.addEventListener('click', async () => {
+    message.textContent = '';
     try {
-      await navigator.clipboard.writeText(url);
+      const image = new File([await shareImage()], IMAGE_NAME, { type: 'image/png' });
+      // 受け取るアプリが `url` を使うとは限らないので、文に入れる。
+      await navigator.share({ files: [image], text: `${TITLE}\n${shareUrl()}` });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      message.textContent = '共有できませんでした。アドレスバーの URL を使ってください。';
+    }
+  });
+
+  root.querySelector('[data-cubes-post]')!.addEventListener('click', async () => {
+    message.textContent = '';
+    try {
+      // X の投稿の画面を開く URL には画像を付けられないので、貼り付けてもらう。画像ができるのを待ってから呼ぶと、Safari が拒む。
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': shareImage() })]);
+    } catch {
+      message.textContent = '画像をコピーできませんでした。「画像を保存」を使ってください。';
+      return;
+    }
+    const post = window.open(`https://x.com/intent/tweet?${new URLSearchParams({ text: TITLE, url: shareUrl() })}`, '_blank');
+    if (post) post.opener = null;
+    else message.textContent = '画像をコピーしました。X を開けなかったので、ポップアップを許してもう一度押してください。';
+  });
+
+  root.querySelector('[data-cubes-save]')!.addEventListener('click', async () => {
+    message.textContent = '';
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await shareImage());
+    link.download = IMAGE_NAME;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  });
+
+  root.querySelector('[data-cubes-copy]')!.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl());
       message.textContent = 'URL をコピーしました';
     } catch {
       message.textContent = 'コピーできませんでした。アドレスバーの URL を使ってください。';
@@ -584,7 +639,21 @@ const GROUPS = [
       margin: 0;
     }
 
+    /* キューブの色。面の向き（x・y・z）ごとに明るさを変える。共有の画像（share-image.ts）も、ここから読む。 */
     .cubes {
+      --cube-black-x: #17171c;
+      --cube-black-y: #2a2a32;
+      --cube-black-z: #43434d;
+      --cube-black-edge: #9a9aa8;
+      --cube-white-x: #cdd8ea;
+      --cube-white-y: #e6ecf6;
+      --cube-white-z: #fff;
+      --cube-white-edge: var(--cube-ink);
+      --cube-ink: #1a1a1f;
+      --cube-none: #dbe6f5;
+      --cube-floor: #eef4fb;
+      --cube-floor-edge: #8fa6c9;
+
       display: grid;
       grid-template:
         "stage views" auto
@@ -702,25 +771,25 @@ const GROUPS = [
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       width: 100%;
-      border: 2px solid #1a1a1f;
+      border: 2px solid var(--cube-ink);
       aspect-ratio: 1;
     }
 
     .grid > span {
-      border: 1px solid #1a1a1f;
+      border: 1px solid var(--cube-ink);
     }
 
     /* 空きは、白いキューブと見分けがつくよう、斜線にする。 */
     .grid > span:not([data-color="black"], [data-color="white"]) {
-      background: repeating-linear-gradient(-45deg, #dbe6f5 0 3px, #fff 3px 7px);
+      background: repeating-linear-gradient(-45deg, var(--cube-none) 0 3px, var(--cube-white-z) 3px 7px);
     }
 
     .grid > [data-color="white"] {
-      background: #fff;
+      background: var(--cube-white-z);
     }
 
     .grid > [data-color="black"] {
-      background: #1a1a1f;
+      background: var(--cube-ink);
     }
 
     .tools {
@@ -811,6 +880,23 @@ const GROUPS = [
       margin: 0;
     }
 
+    .share [hidden] {
+      display: none;
+    }
+
+    .share .note {
+      margin-top: var(--space-2);
+      font-size: var(--text-small);
+    }
+
+    .links {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--space-3);
+      margin-top: var(--space-2);
+      width: fit-content;
+    }
+
     .actions {
       grid-area: actions;
       display: flex;
@@ -868,36 +954,36 @@ const GROUPS = [
     }
 
     .actions .full {
-      stroke: #1a1a1f;
+      stroke: var(--cube-ink);
       stroke-width: 1;
     }
 
     .full .top {
-      fill: #fff;
+      fill: var(--cube-white-z);
     }
 
     .full .left {
-      fill: #e6ecf6;
+      fill: var(--cube-white-y);
     }
 
     .full .right {
-      fill: #cdd8ea;
+      fill: var(--cube-white-x);
     }
 
     .cubes:has([name="color"][value="black"]:checked) .full {
-      stroke: #9a9aa8;
+      stroke: var(--cube-black-edge);
     }
 
     .cubes:has([name="color"][value="black"]:checked) .full .top {
-      fill: #43434d;
+      fill: var(--cube-black-z);
     }
 
     .cubes:has([name="color"][value="black"]:checked) .full .left {
-      fill: #2a2a32;
+      fill: var(--cube-black-y);
     }
 
     .cubes:has([name="color"][value="black"]:checked) .full .right {
-      fill: #17171c;
+      fill: var(--cube-black-x);
     }
 
     .count {
@@ -936,6 +1022,10 @@ const GROUPS = [
         padding: 0 var(--space-2);
       }
 
+      .links {
+        grid-template-columns: 1fr;
+      }
+
       .views {
         flex-direction: row;
       }
@@ -956,7 +1046,7 @@ const GROUPS = [
 <style is:global>
   @layer pages {
     [data-cubes-stage] polygon {
-      stroke: #1a1a1f;
+      stroke: var(--cube-ink);
       stroke-width: 0.03;
       stroke-linejoin: round;
     }
@@ -966,8 +1056,8 @@ const GROUPS = [
     }
 
     [data-cubes-stage] [data-kind="floor"] {
-      fill: #eef4fb;
-      stroke: #8fa6c9;
+      fill: var(--cube-floor);
+      stroke: var(--cube-floor-edge);
     }
 
     [data-cubes-stage] [data-kind="cursor"] {
@@ -982,28 +1072,28 @@ const GROUPS = [
     }
 
     [data-cubes-stage] [data-color="white"] {
-      fill: #fff;
+      fill: var(--cube-white-z);
     }
 
     [data-cubes-stage] [data-color="white"][data-axis="y"] {
-      fill: #e6ecf6;
+      fill: var(--cube-white-y);
     }
 
     [data-cubes-stage] [data-color="white"][data-axis="x"] {
-      fill: #cdd8ea;
+      fill: var(--cube-white-x);
     }
 
     [data-cubes-stage] [data-color="black"] {
-      fill: #43434d;
-      stroke: #9a9aa8;
+      fill: var(--cube-black-z);
+      stroke: var(--cube-black-edge);
     }
 
     [data-cubes-stage] [data-color="black"][data-axis="y"] {
-      fill: #2a2a32;
+      fill: var(--cube-black-y);
     }
 
     [data-cubes-stage] [data-color="black"][data-axis="x"] {
-      fill: #17171c;
+      fill: var(--cube-black-x);
     }
 
     [data-cubes-stage] [data-mark] {

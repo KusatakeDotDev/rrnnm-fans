@@ -470,6 +470,10 @@ test("ラッパーのスクリプトが探すマーカーが、コンポーネ�
           "data-cubes-fill",
           "data-cubes-clear",
           "data-cubes-share",
+          "data-cubes-links",
+          "data-cubes-post",
+          "data-cubes-save",
+          "data-cubes-copy",
         ]
       : []),
   ];
