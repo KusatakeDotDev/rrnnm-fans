@@ -3,9 +3,8 @@
 // TODO(RRNNM-11): ナビとトップの入口ブロックからも入れるようにする。
 // 1本ずつのページはフッターに並べず、ここから入る。ここのリンクとビルドした /play/<slug>/ は、tests/conformance/routes.spec.ts が照らし合わせる。
 // 並びは公開した新しい順。カードの絵は、YouTube のサムネイルを出してよい例外（docs/CONCEPT.md）に当たらないので、ゲームの見た目を描く。
-import { isRouteVisible } from 'virtual:site-routes';
 import Base from '../../layouts/Base.astro';
-import CubesArt from '../../unreleased/play/_4x4x4/CardArt.astro';
+import CubesArt from './_4x4x4/CardArt.astro';
 import AltF4Art from './_alt-f4/CardArt.astro';
 import KusobakaSlotArt from './_kusobaka-slot/CardArt.astro';
 
@@ -31,7 +30,7 @@ const GAMES = [
     sound: '効果音あり',
     Art: KusobakaSlotArt,
   },
-].filter(({ href }) => isRouteVisible(href));
+];
 ---
 
 <Base title="ミニゲーム" description="瑠璃野ねもさんにちなんだ、ファンが作ったミニゲームの一覧です。">

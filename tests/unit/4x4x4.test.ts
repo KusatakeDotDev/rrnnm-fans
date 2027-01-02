@@ -34,7 +34,7 @@ import {
 } from "../../src/lib/4x4x4";
 
 /**
- * src/lib/4x4x4.ts — 4×4×4（src/unreleased/play/4x4x4.astro）の、DOM に触らないところ。
+ * src/lib/4x4x4.ts — 4×4×4（src/pages/play/4x4x4.astro）の、DOM に触らないところ。
  * 壊れると「指したところと違うマスに置かれる」「奥のキューブが手前に描かれる」「横からの図が左右逆になる」の形で出る。
  */
 

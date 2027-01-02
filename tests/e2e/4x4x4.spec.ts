@@ -1,15 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { builtRoutes } from "../helpers/dist";
-
 /**
- * src/unreleased/play/4x4x4.astro（言い訳キューブ）。マウスとキーボードで置け、作った形を URL で渡せる。
+ * src/pages/play/4x4x4.astro（言い訳キューブ）。マウスとキーボードで置け、作った形を URL で渡せる。
  * どの面を指したか・どのマスに置くか・URL の文字列は tests/unit/4x4x4.test.ts が見るので、ここでは操作とのつなぎだけを見る。
  */
 
 const ROUTE = "/play/4x4x4/";
-
-test.skip(!builtRoutes().includes(ROUTE), "本番モードではページを生成しない");
 
 const count = (page: Page) => page.locator("[data-cubes-count]");
 const length = (page: Page, name: "縦の数" | "横の数", value: number) =>
