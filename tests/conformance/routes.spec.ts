@@ -262,8 +262,8 @@ for (const route of builtRoutes()) {
       });
 
     // SNS は相対 URL を読めない。全ページがトップを指す、のような書き間違いも落とす。
-    // SNS は画像を URL ごとにキャッシュするので、差し替えのたびに名前を変えられるよう、ファイル名に日付を入れる（src/layouts/og-image.ts）。
-    await test.step("og:url がこのページを、og:image が同じホストの日付入りの画像を、絶対 URL で指す", async () => {
+    // SNS は画像を URL ごとにキャッシュするので、差し替えると名前が変わるようにする。サイトの1枚は日付（src/layouts/og-image.ts）、ミニゲームの画像はビルドが付けるハッシュ。
+    await test.step("og:url がこのページを、og:image が同じホストの、差し替えると名前が変わる画像を、絶対 URL で指す", async () => {
       const pageUrl = URL.canParse(og.page) ? new URL(og.page) : null;
       const imageUrl = URL.canParse(og.image) ? new URL(og.image) : null;
       expect.soft(pageUrl, "og:url が絶対 URL でない").not.toBeNull();
@@ -277,11 +277,16 @@ for (const route of builtRoutes()) {
         .soft(imageUrl.origin, "og:image が og:url と別のホストを指している")
         .toBe(pageUrl.origin);
       expect
-        .soft(imageUrl.pathname, "og:image のファイル名に日付（.YYYYMMDD.png）が無い")
-        .toMatch(/\.\d{8}\.png$/);
+        .soft(
+          imageUrl.pathname,
+          LISTED.includes(route)
+            ? "og:image が、このゲームの画像（_<slug>/og.png）でない"
+            : "og:image のファイル名に日付（.YYYYMMDD.png）が無い",
+        )
+        .toMatch(LISTED.includes(route) ? /^\/_astro\/og\.[\w-]+\.png$/ : /\.\d{8}\.png$/);
     });
 
-    // タグの値は src/layouts/og-image.ts、画像は scripts/generate-og-image.mjs が書いてコミットしたもの。回し忘れると片方だけ古くなる。
+    // サイトの1枚は、タグの値が src/layouts/og-image.ts、画像が scripts/generate-og-image.mjs の書いたもの。回し忘れると片方だけ古くなる。
     await test.step("og:image の画像が dist にあり、og:image:width・height と大きさが合う", async () => {
       if (!URL.canParse(og.image)) return;
       const imageFile = path.join(DIST, new URL(og.image).pathname);

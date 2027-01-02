@@ -25,6 +25,7 @@
     "assets:overlay": "node scripts/private-assets.mjs --overlay-only",
     "docs:pull": "node scripts/private-docs.mjs",
     "og:image": "node scripts/generate-og-image.mjs",
+    "og:play": "node scripts/generate-play-og.mjs",
     "field:contrast": "node scripts/measure-field-contrast.mjs",
     "css:compare": "node scripts/compare-computed-style.mjs",
     "playlists:check": "node scripts/check-playlists.mjs",

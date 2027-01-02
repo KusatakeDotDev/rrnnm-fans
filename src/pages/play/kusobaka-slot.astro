@@ -9,11 +9,12 @@ import XPost from '../../components/XPost.astro';
 import Base from '../../layouts/Base.astro';
 import { DEFAULT_UNTIL, WORD } from '../../lib/kusobaka-slot';
 import IndexLink from './_IndexLink.astro';
+import og from './_kusobaka-slot/og.png';
 
 const POST = `${OFFICIAL.x}/status/2111763781324046562`;
 ---
 
-<Base title="クソバカスロット" description="瑠璃野ねもさんの10月18日のポストにちなんだ、その日のうちはかならず「クソバカ」がそろうスロットです。">
+<Base title="クソバカスロット" ogImage={{ image: og, alt: '4本のリールに「クソバカ」がそろったスロット' }} description="瑠璃野ねもさんの10月18日のポストにちなんだ、その日のうちはかならず「クソバカ」がそろうスロットです。">
   <Fragment slot="head">
     <h1><span>クソバカ</span><span>スロット</span></h1>
   </Fragment>

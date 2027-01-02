@@ -3,6 +3,7 @@
 // 元になったくだりは下の STREAM。ゲームの終盤の謎解きでネタバレになるので、問題をお題や見本としては出さない（カードの絵は _4x4x4/CardArt.astro）。
 import Base from '../../layouts/Base.astro';
 import IndexLink from './_IndexLink.astro';
+import og from './_4x4x4/og.png';
 
 const VIDEO = 'oG0KEMSZUC8';
 /** 6:11:40 ごろから（秒）。 */
@@ -86,7 +87,7 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
 ];
 ---
 
-<Base title="言い訳キューブ" description="4×4×4 のマスに白と黒のキューブを置いて、好きな立体を組み立てられます。作った形は URL で共有できます。">
+<Base title="言い訳キューブ" ogImage={{ image: og, alt: '白と黒のキューブを積んだ立体と、それを上からと右から見た図' }} description="4×4×4 のマスに白と黒のキューブを置いて、好きな立体を組み立てられます。作った形は URL で共有できます。">
   <Fragment slot="head">
     <h1>言い訳キューブ</h1>
   </Fragment>
