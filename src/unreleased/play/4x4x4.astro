@@ -22,6 +22,12 @@ const SIDES = [
   { value: 'right', label: '右' },
   { value: 'back', label: '奥' },
 ];
+/** キューブ1個の絵。面ごとに明るさを変える。 */
+const CUBE = [
+  { face: 'top', d: 'M12 2.5 20.5 7.25 12 12 3.5 7.25z' },
+  { face: 'left', d: 'M3.5 7.25 12 12v9.5L3.5 16.75z' },
+  { face: 'right', d: 'M20.5 7.25 12 12v9.5l8.5-4.75z' },
+];
 /** 共有欄の、絵だけのボタンの絵。押したあと、しばらく CHECK に替わる。 */
 const COPY = 'M9 9h11v11H9zM5.5 15H4V4h11v1.5';
 const COPY_IMAGE = 'M7.5 7.5h14v14h-14zM4 16.5H2.5v-14h14V4M11.5 11.5h.01M7.5 19l3.5-3 2.5 2 4-4.5 4 4';
@@ -94,7 +100,14 @@ const GROUPS = [
             {options.map(({ value, label }) => (
               <label>
                 <input type="radio" name={name} value={value} checked={value === initial} />
-                <span>{label}</span>
+                <span>
+                  {name === 'color' && (
+                    <svg class:list={['cube', value]} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      {CUBE.map(({ face, d }) => <path class={face} d={d} />)}
+                    </svg>
+                  )}
+                  {label}
+                </span>
               </label>
             ))}
           </fieldset>
@@ -105,10 +118,8 @@ const GROUPS = [
     <div class="actions">
       <div class="pair">
         <button type="button" aria-label="選んだ色で全部埋める" data-cubes-fill>
-          <svg class="full" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path class="top" d="M12 2.5 20.5 7.25 12 12 3.5 7.25z" />
-            <path class="left" d="M3.5 7.25 12 12v9.5L3.5 16.75z" />
-            <path class="right" d="M20.5 7.25 12 12v9.5l8.5-4.75z" />
+          <svg class="cube chosen" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            {CUBE.map(({ face, d }) => <path class={face} d={d} />)}
           </svg>
           全部埋める
         </button>
@@ -903,8 +914,10 @@ const GROUPS = [
     }
 
     .choices label > span {
-      display: grid;
-      place-items: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-1);
       min-width: var(--tap-size);
       min-height: var(--tap-size);
       margin-left: -2px;
@@ -923,9 +936,18 @@ const GROUPS = [
       border-radius: 0 0.75rem 0.75rem 0;
     }
 
+    /* 濃く塗ると黒いキューブに見えるので、塗りはキューブの色だけに使う。 */
     .choices input:checked + span {
-      background-color: var(--color-outline);
-      color: var(--color-text-on-fill);
+      background-color: var(--color-frame);
+    }
+
+    /* 枠につなげると、厚みのあるキーが浮いて見えるので離す。地の色が消えるハイコントラストでも残るよう、枠線で引く。 */
+    .choices input:checked + span::after {
+      content: "";
+      position: absolute;
+      bottom: 5px;
+      width: 1.25rem;
+      border-bottom: 3px solid;
     }
 
     .choices input:focus-visible + span {
@@ -1103,6 +1125,7 @@ const GROUPS = [
 
     .history svg,
     .share svg,
+    .choices svg,
     .actions svg {
       flex: none;
       width: 1.5rem;
@@ -1119,37 +1142,39 @@ const GROUPS = [
       stroke-dasharray: 1.6 2.4;
     }
 
-    .actions .full {
-      stroke: var(--cube-ink);
+    .cubes .cube {
+      --edge: var(--cube-white-edge);
+      --top: var(--cube-white-z);
+      --left: var(--cube-white-y);
+      --right: var(--cube-white-x);
+
+      stroke: var(--edge);
       stroke-width: 1;
     }
 
-    .full .top {
-      fill: var(--cube-white-z);
+    .cubes .cube.black,
+    .cubes:has([name="color"][value="black"]:checked) .cube.chosen {
+      --edge: var(--cube-black-edge);
+      --top: var(--cube-black-z);
+      --left: var(--cube-black-y);
+      --right: var(--cube-black-x);
     }
 
-    .full .left {
-      fill: var(--cube-white-y);
+    .cube .top {
+      fill: var(--top);
     }
 
-    .full .right {
-      fill: var(--cube-white-x);
+    .cube .left {
+      fill: var(--left);
     }
 
-    .cubes:has([name="color"][value="black"]:checked) .full {
-      stroke: var(--cube-black-edge);
+    .cube .right {
+      fill: var(--right);
     }
 
-    .cubes:has([name="color"][value="black"]:checked) .full .top {
-      fill: var(--cube-black-z);
-    }
-
-    .cubes:has([name="color"][value="black"]:checked) .full .left {
-      fill: var(--cube-black-y);
-    }
-
-    .cubes:has([name="color"][value="black"]:checked) .full .right {
-      fill: var(--cube-black-x);
+    .choices .cube {
+      width: 1.25rem;
+      height: 1.25rem;
     }
 
     .count,
@@ -1208,6 +1233,11 @@ const GROUPS = [
 
       .choices.small label > span {
         min-width: 0;
+      }
+
+      /* 360px の幅で、道具と色を1行に収める。 */
+      .tools {
+        column-gap: var(--space-4);
       }
     }
   }
