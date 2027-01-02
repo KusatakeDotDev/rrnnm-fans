@@ -1,0 +1,87 @@
+---
+// 一覧（src/pages/play/index.astro）のカードの絵。すき間のある立体を、ページと同じ投影で描く。
+// 並びは自作で、元ネタのゲームの図は使わない（ネタバレになるため）。
+import { cellAt, corners, project, viewFrom, visibleFaces, type Board, type Point } from '../../../lib/4x4x4';
+
+const CAMERA = { yaw: Math.PI / 5, pitch: Math.PI / 6 };
+
+/** 列ごとの、下からの並び。奥の行から順に、左から右へ並べる。b は黒、w は白。 */
+const COLUMNS = ['bwbw', 'wbwb', 'wbw', 'wb', 'wbwb', 'bbw', 'wb', 'w', 'wbw', 'wb', 'w', '', 'wb', 'w', '', 'b'];
+const board: Board = Array.from({ length: 64 }, (_, i) => {
+  const char = COLUMNS[i % 16]![Math.floor(i / 16)];
+  return char ? (char === 'b' ? 'black' : 'white') : null;
+});
+
+const filled = (cell: Point) => cellAt(board, cell) !== null;
+const points = (list: readonly Point[]) => list.map((corner) => project(corner, CAMERA).map((n) => n.toFixed(3)).join()).join(' ');
+const faces = visibleFaces(CAMERA, filled, filled).map((face) => ({
+  points: points(corners(face)),
+  color: cellAt(board, face.cell),
+  axis: face.normal.x ? 'x' : face.normal.y ? 'y' : 'z',
+}));
+const top = viewFrom(board, 'top').flat();
+---
+
+<div class="art">
+  <svg viewBox="0 0 320 200" aria-hidden="true" focusable="false">
+    <g transform="translate(118 104) scale(25)">
+      {faces.map(({ points, color, axis }) => <polygon points={points} data-color={color} data-axis={axis} />)}
+    </g>
+    <g transform="translate(222 64) scale(18)">
+      {top.map((color, i) => <rect x={i % 4} y={Math.floor(i / 4)} width="1" height="1" data-color={color ?? 'none'} />)}
+    </g>
+  </svg>
+</div>
+
+<style>
+  @layer pages {
+    .art {
+      overflow: hidden;
+      border: var(--border-thumb) solid var(--color-outline);
+      border-radius: var(--radius-thumb);
+      background-color: var(--color-fill-pale);
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    polygon,
+    rect {
+      stroke: #1a1a1f;
+      stroke-width: 0.05;
+      stroke-linejoin: round;
+    }
+
+    [data-color="white"] {
+      fill: #fff;
+    }
+
+    [data-color="white"][data-axis="y"] {
+      fill: #e6ecf6;
+    }
+
+    [data-color="white"][data-axis="x"] {
+      fill: #cdd8ea;
+    }
+
+    [data-color="black"] {
+      fill: #43434d;
+      stroke: #9a9aa8;
+    }
+
+    [data-color="black"][data-axis="y"] {
+      fill: #2a2a32;
+    }
+
+    [data-color="black"][data-axis="x"] {
+      fill: #17171c;
+    }
+
+    [data-color="none"] {
+      fill: none;
+    }
+  }
+</style>

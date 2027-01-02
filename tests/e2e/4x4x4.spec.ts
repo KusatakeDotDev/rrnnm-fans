@@ -1,0 +1,120 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { builtRoutes } from "../helpers/dist";
+
+/**
+ * src/unreleased/play/4x4x4.astro（言い訳キューブ）。マウスとキーボードで置け、作った形を URL で渡せる。
+ * どの面を指したか・どのマスに置くか・URL の文字列は tests/unit/4x4x4.test.ts が見るので、ここでは操作とのつなぎだけを見る。
+ */
+
+const ROUTE = "/play/4x4x4/";
+
+test.skip(!builtRoutes().includes(ROUTE), "本番モードではページを生成しない");
+
+const count = (page: Page) => page.locator("[data-cubes-count]");
+const length = (page: Page, name: "縦の数" | "横の数", value: number) =>
+  page.getByRole("group", { name }).getByRole("radio", { name: String(value) });
+
+/** 図を、上の行から b（黒）・w（白）・n（空き）で読む。 */
+const view = (page: Page, name: "top" | "side") =>
+  page
+    .locator(`[data-cubes-view="${name}"] > span`)
+    .evaluateAll((cells) =>
+      cells.map((cell, i) => (i && i % 4 === 0 ? " " : "") + cell.dataset.color![0]).join(""),
+    );
+
+/** 立体の中の位置（投影と同じ単位）を、画面の座標にする。 */
+const at = (page: Page, x: number, y: number) =>
+  page.locator("[data-cubes-stage]").evaluate(
+    (svg, [px, py]) => {
+      const point = new DOMPoint(px, py).matrixTransform((svg as SVGSVGElement).getScreenCTM()!);
+      return { x: point.x, y: point.y };
+    },
+    [x, y] as const,
+  );
+
+test("マウスで置き、ホイールで縦と横に伸ばし、作った形を URL で渡せる", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(ROUTE);
+  await expect(count(page)).toHaveText("黒 0・白 0・空き 64");
+
+  // 真上からは、床のマスが図と同じ並びに見える。左の上のマスを指す。
+  await page.getByRole("button", { name: "上から" }).click();
+  await expect(async () => {
+    const corner = await at(page, -1.5, -1.5);
+    await page.mouse.move(corner.x, corner.y);
+    await expect(page.locator('[data-cubes-stage] [data-mark="place"]:not([hidden])')).toHaveCount(
+      1,
+      { timeout: 200 },
+    );
+  }).toPass();
+
+  const scrolled = await page.evaluate(() => scrollY);
+  await page.mouse.wheel(0, -100);
+  await expect(length(page, "縦の数", 2)).toBeChecked();
+  await page.keyboard.down("Shift");
+  await page.mouse.wheel(0, -100);
+  await expect(length(page, "横の数", 2)).toBeChecked();
+  await page.mouse.wheel(0, -100);
+  await expect(length(page, "横の数", 3)).toBeChecked();
+  await page.keyboard.up("Shift");
+  expect(await page.evaluate(() => scrollY), "立体の上のホイールで、ページが動いた").toBe(scrolled);
+
+  const corner = await at(page, -1.5, -1.5);
+  await page.mouse.click(corner.x, corner.y);
+  await expect(count(page)).toHaveText("黒 6・白 0・空き 58");
+  expect(await view(page, "top")).toBe("bbbn nnnn nnnn nnnn");
+  expect(await view(page, "side")).toBe("nnnn nnnn nnnb nnnb");
+
+  // 回すだけでは置かない。
+  await page.mouse.down();
+  await page.mouse.move(corner.x + 60, corner.y - 60, { steps: 3 });
+  await page.mouse.up();
+  await expect(count(page)).toHaveText("黒 6・白 0・空き 58");
+
+  await page.getByRole("button", { name: "この形を共有" }).click();
+  await expect(page.locator("[data-cubes-message]")).toHaveText("URL をコピーしました");
+  const url = await page.evaluate(() => navigator.clipboard.readText());
+  expect(url).toMatch(/\/play\/4x4x4\/#[\w-]{17}$/);
+  // アドレスバーの URL をそのまま渡しても、同じ形が開く。
+  expect(page.url()).toBe(url);
+
+  await page.getByRole("button", { name: "元に戻す" }).click();
+  await expect(count(page)).toHaveText("黒 0・白 0・空き 64");
+  expect(new URL(page.url()).hash).toBe("");
+
+  // 同じタブに貼っても開く（読み込み直さず、hashchange で受け取る）。
+  await page.goto(url);
+  await expect(count(page)).toHaveText("黒 6・白 0・空き 58");
+  await page.reload();
+  await expect(count(page)).toHaveText("黒 6・白 0・空き 58");
+  expect(await view(page, "top")).toBe("bbbn nnnn nnnn nnnn");
+});
+
+test("キーボードだけで置いて消せ、途中で切れた URL では、そのことを伝える", async ({ page }) => {
+  await page.goto(`${ROUTE}#AAAA`);
+  await expect(page.locator("[data-cubes-message]")).toContainText("読めませんでした");
+  await expect(count(page)).toHaveText("黒 0・白 0・空き 64");
+
+  const board = page.getByRole("application", { name: "組み立てている立体" });
+  const cursor = page.locator("[data-cubes-cursor]");
+  await board.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(cursor).toHaveText("左から1、奥から4、下から1、空き");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("PageUp");
+  await page.keyboard.press("Enter");
+  await expect(cursor).toHaveText("左から2、奥から3、下から2、黒");
+  await expect(count(page)).toHaveText("黒 1・白 0・空き 63");
+  expect(await view(page, "top")).toBe("nnnn nnnn nbnn nnnn");
+  await page.keyboard.press("Shift+ArrowLeft");
+  await expect(cursor).toHaveText("左から2、奥から3、下から2、黒");
+  await page.keyboard.press("Delete");
+  await expect(count(page)).toHaveText("黒 0・白 0・空き 64");
+  await page.keyboard.press("Tab");
+  await expect(board).not.toBeFocused();
+});

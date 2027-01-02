@@ -8,6 +8,7 @@ import { BOOTH_GOODS, boothItemUrl } from "../../src/data/goods";
 import { SCHEDULE_VIDEO_ID } from "../../src/data/schedule";
 import {
   builtPages,
+  builtRoutes,
   DIST,
   distTextFiles,
   fixtureBuild,
@@ -408,7 +409,8 @@ test("公開ページにクライアントアイランド（astro-island）が�
  * だけ名前が残っていても通らず、文字列の中の `/*`（`'image/*'` など）をコメントと取り違えることもない。
  *
  * **マーカーは、ページに置いているスクリプト（PlaylistGrid.astro のラッパー、XPost.astro の oEmbed を差し込むもの、
- * src/pages/play/kusobaka-slot.astro のスロット、src/pages/play/alt-f4.astro のゲーム）が
+ * src/pages/play/kusobaka-slot.astro のスロット、src/pages/play/alt-f4.astro のゲーム、
+ * src/unreleased/play/4x4x4.astro のキューブ）が
  * 属性セレクタで探すものを全部並べる。**
  * スクリプトにマーカーを足したら、ここにも足す。スクリプトが自分で付け外しするマーカー（`data-loading`）は、
  * コンポーネントの出力には出ないので入れない。
@@ -452,6 +454,23 @@ test("ラッパーのスクリプトが探すマーカーが、コンポーネ�
     "data-altf4-bgm",
     "data-altf4-bgm-toggle",
     "data-altf4-bgm-volume",
+    // 未公開のページなので、出すビルドでだけ見る（ADR-0018）。
+    ...(builtRoutes().includes("/play/4x4x4/")
+      ? [
+          "data-cubes",
+          "data-cubes-stage",
+          "data-cubes-board",
+          "data-cubes-cursor",
+          "data-cubes-message",
+          "data-cubes-count",
+          "data-cubes-undo",
+          "data-cubes-view",
+          "data-cubes-look",
+          "data-cubes-fill",
+          "data-cubes-clear",
+          "data-cubes-share",
+        ]
+      : []),
   ];
   const scriptTag = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
   const pages = builtPages().map(({ file }) => {
