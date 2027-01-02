@@ -1,0 +1,1519 @@
+---
+// 言い訳キューブ。4×4×4 のマスに白と黒のキューブを置いて、好きな立体を組み立てる。一覧（src/pages/play/index.astro）から入る。
+// 元になったくだりは下の STREAM。ゲームの終盤の謎解きなので、問題の図はネタバレになり、このページにもカードの絵にも出さない。
+import Base from '../../layouts/Base.astro';
+import IndexLink from '../../pages/play/_IndexLink.astro';
+
+const VIDEO = 'oG0KEMSZUC8';
+/** 6:11:40 ごろから（秒）。 */
+const START = 22300;
+const STREAM = `https://www.youtube.com/watch?v=${VIDEO}&t=${START}s`;
+const STREAM_TITLE = '【絶対遵守】「ルールを破ったら死ぬ部屋」から脱出するゲーム';
+const GAME = 'https://store.steampowered.com/app/4581880';
+
+const TOOLS = [
+  { value: 'place', label: '置く' },
+  { value: 'paint', label: '塗る' },
+  { value: 'erase', label: '消す' },
+];
+const COLORS = [
+  { value: 'black', label: '黒' },
+  { value: 'white', label: '白' },
+];
+const SIDES = [
+  { value: 'left', label: '左' },
+  { value: 'front', label: '手前' },
+  { value: 'right', label: '右' },
+  { value: 'back', label: '奥' },
+];
+/** キューブ1個の絵。面ごとに明るさを変える。 */
+const CUBE = [
+  { face: 'top', d: 'M12 2.5 20.5 7.25 12 12 3.5 7.25z' },
+  { face: 'left', d: 'M3.5 7.25 12 12v9.5L3.5 16.75z' },
+  { face: 'right', d: 'M20.5 7.25 12 12v9.5l8.5-4.75z' },
+];
+/** 共有欄の、絵だけのボタンの絵。押したあと、しばらく CHECK に替わる。 */
+const COPY = 'M9 9h11v11H9zM5.5 15H4V4h11v1.5';
+const COPY_IMAGE = 'M7.5 7.5h14v14h-14zM4 16.5H2.5v-14h14V4M11.5 11.5h.01M7.5 19l3.5-3 2.5 2 4-4.5 4 4';
+const SAVE = 'M12 4v11M7.5 10.5 12 15l4.5-4.5M4 16v4h16v-4';
+const CHECK = 'M5 12.5l5 5L19.5 7';
+const LENGTHS = ['1', '2', '3', '4'].map((value) => ({ value, label: value }));
+const GROUPS = [
+  { name: 'tool', legend: 'ツール', options: TOOLS, initial: 'place' },
+  { name: 'color', legend: '色', options: COLORS, initial: 'black' },
+  { name: 'height', legend: '縦の数', options: LENGTHS, initial: '1' },
+  { name: 'width', legend: '横の数', options: LENGTHS, initial: '1' },
+];
+/** マウスの絵。押すところを塗る。矢印を外に足すものは、そのぶん幅を広げる。 */
+const MOUSE: Record<string, { width: number; fill: string; arrows?: string }> = {
+  クリック: { width: 16, fill: 'M8 2.5a6 6 0 0 0-6 6V10h6z' },
+  右クリック: { width: 16, fill: 'M8 2.5a6 6 0 0 1 6 6V10H8z' },
+  ドラッグ: { width: 34, fill: 'M8 2.5a6 6 0 0 0-6 6V10h6z', arrows: 'M-3.5 8.5-7 12l3.5 3.5M19.5 8.5 23 12l-3.5 3.5' },
+  ホイール: { width: 27, fill: 'M6.5 5.5h3v5h-3z', arrows: 'M18 8l3-3.5L24 8M18 16l3 3.5 3-3.5' },
+};
+type Hint = { keys: string[]; label?: string; either?: boolean };
+/** 操作の案内。`label` が無いものは、選んでいるツールの名前を出す。 */
+const HINTS: { device: string; rows: Hint[][] }[] = [
+  {
+    device: 'mouse',
+    rows: [
+      [{ keys: ['クリック'] }, { keys: ['右クリック'], label: '消す' }, { keys: ['ドラッグ'], label: '回す' }],
+      [
+        { keys: ['ホイール'], label: '縦の数' },
+        { keys: ['Shift', 'ホイール'], label: '横の数' },
+        { keys: ['Space'], label: '色' },
+        { keys: ['Shift', 'Space'], label: 'ツール' },
+      ],
+    ],
+  },
+  { device: 'touch', rows: [[{ keys: ['タップ'] }, { keys: ['ドラッグ'], label: '回す' }]] },
+  {
+    device: 'keys',
+    rows: [
+      [
+        { keys: ['矢印'], label: '選ぶ' },
+        { keys: ['PageUp', 'PageDown'], label: '上下', either: true },
+        { keys: ['Enter'] },
+        { keys: ['Delete'], label: '消す' },
+      ],
+      [
+        { keys: ['Shift', '矢印'], label: '回す' },
+        { keys: ['Space'], label: '色' },
+        { keys: ['Shift', 'Space'], label: 'ツール' },
+      ],
+    ],
+  },
+];
+---
+
+<Base title="言い訳キューブ" description="4×4×4 のマスに白と黒のキューブを置いて、好きな立体を組み立てられます。作った形は URL で共有できます。">
+  <Fragment slot="head">
+    <h1>言い訳キューブ</h1>
+  </Fragment>
+
+  <form class="cubes on-paper" data-cubes autocomplete="off">
+    <div class="stage">
+      <div class="board" role="application" tabindex="0" aria-label="組み立てている立体" aria-describedby="cubes-keys" data-cubes-board>
+        <svg viewBox="-4 -3.7 8 7.4" aria-hidden="true" focusable="false" data-cubes-stage></svg>
+      </div>
+      <div class="history">
+        <button type="button" aria-label="元に戻す" title="元に戻す（Ctrl＋Z）" data-cubes-undo>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.5 5 4 9.5 8.5 14M4 9.5h10.5a5 5 0 0 1 0 10H10" /></svg>
+        </button>
+        <button type="button" aria-label="やり直す" title="やり直す（Ctrl＋Y）" data-cubes-redo>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 5 20 9.5 15.5 14M20 9.5H9.5a5 5 0 0 0 0 10H14" /></svg>
+        </button>
+      </div>
+      {
+        HINTS.map(({ device, rows }) => (
+          <div class:list={['hint', device]} id={`cubes-${device}`}>
+            {rows.map((row) => (
+              <ul role="list">
+                {row.map(({ keys, label, either }) => (
+                  <li>
+                    {keys.map((key, i) => {
+                      const mouse = device === 'mouse' && MOUSE[key];
+                      return (
+                        <>
+                          {i > 0 && !either && <span>＋</span>}
+                          {mouse ? (
+                            <span title={key}>
+                              <svg viewBox={`${8 - (key === 'ドラッグ' ? mouse.width / 2 : 8)} 0 ${mouse.width} 24`} width={mouse.width} height="24" aria-hidden="true" focusable="false">
+                                <path class="pressed" d={mouse.fill} />
+                                <path d="M8 2.5a6 6 0 0 1 6 6v7a6 6 0 0 1-12 0v-7a6 6 0 0 1 6-6z" />
+                                {key !== 'ホイール' && <path d="M2 10h12M8 2.5V10" />}
+                                {mouse.arrows && <path d={mouse.arrows} />}
+                              </svg>
+                              <span class="sr-only">{key}</span>
+                            </span>
+                          ) : (
+                            <kbd>{key}</kbd>
+                          )}
+                        </>
+                      );
+                    })}
+                    {label ? <b>{label}</b> : <b data-cubes-act>{TOOLS[0]!.label}</b>}
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="views">
+      <div class="view">
+        <button type="button" aria-pressed="false" data-cubes-look="top">
+          <span class="name">上から</span>
+          <span class="grid" data-cubes-view="top">{Array.from({ length: 16 }, () => <span />)}</span>
+        </button>
+      </div>
+      <div class="view">
+        <button type="button" aria-pressed="false" data-cubes-look="side">
+          <span class="name">横から</span>
+          <span class="grid" data-cubes-view="side">{Array.from({ length: 16 }, () => <span />)}</span>
+        </button>
+        <fieldset class="choices small">
+          <legend class="sr-only">横から見る向き</legend>
+          {
+            SIDES.map(({ value, label }) => (
+              <label>
+                <input type="radio" name="side" value={value} checked={value === 'right'} />
+                <span>{label}</span>
+              </label>
+            ))
+          }
+        </fieldset>
+      </div>
+    </div>
+
+    <div class="tools">
+      {
+        GROUPS.map(({ name, legend, options, initial }) => (
+          <fieldset class="choices">
+            <legend>{legend}</legend>
+            {options.map(({ value, label }) => (
+              <label>
+                <input type="radio" name={name} value={value} checked={value === initial} />
+                <span>
+                  {name === 'color' && (
+                    <svg class:list={['cube', value]} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      {CUBE.map(({ face, d }) => <path class={face} d={d} />)}
+                    </svg>
+                  )}
+                  {label}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        ))
+      }
+    </div>
+
+    <div class="actions">
+      <div class="pair">
+        <button type="button" aria-label="選んだ色で全部埋める" data-cubes-fill>
+          <svg class="cube chosen" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            {CUBE.map(({ face, d }) => <path class={face} d={d} />)}
+          </svg>
+          全部埋める
+        </button>
+        <button type="button" data-cubes-clear>
+          <svg class="empty" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 2.5 20.5 7.25v9.5L12 21.5 3.5 16.75v-9.5zM12 12 3.5 7.25M12 12l8.5-4.75M12 12v9.5" />
+          </svg>
+          全部消す
+        </button>
+      </div>
+      <button type="button" class="open-share" aria-haspopup="dialog" data-cubes-share-open>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="18" cy="5.5" r="2.5" />
+          <circle cx="6" cy="12" r="2.5" />
+          <circle cx="18" cy="18.5" r="2.5" />
+          <path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1" />
+        </svg>
+        共有
+      </button>
+      <p class="message" role="status" data-cubes-message></p>
+    </div>
+    {/* 置いた・消したことは、見た目では立体で分かるので、個数は読み上げだけにする。 */}
+    <p class="sr-only" role="status" data-cubes-count></p>
+    <p class="sr-only" role="status" data-cubes-cursor></p>
+  </form>
+
+  <dialog class="share on-paper" aria-labelledby="cubes-share" data-cubes-share-dialog>
+    <div class="share-body">
+      <div class="share-head">
+        <h2 id="cubes-share">この形を共有</h2>
+        <button type="button" class="icon" aria-label="閉じる" title="閉じる" data-cubes-share-close>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
+      <div class="preview">
+        <img width="1200" height="675" alt="今の形を、ななめ・上から・横からの3つの向きで並べた画像" data-cubes-preview hidden />
+      </div>
+      <div class="image-buttons">
+        <button type="button" class="icon" aria-label="画像をコピー" title="画像をコピー" data-cubes-copy-image>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="idle" d={COPY_IMAGE} /><path class="done" d={CHECK} /></svg>
+        </button>
+        <button type="button" class="icon" aria-label="画像を保存" title="画像を保存" data-cubes-save>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="idle" d={SAVE} /><path class="done" d={CHECK} /></svg>
+        </button>
+      </div>
+      <div class="url">
+        <label class="name" for="cubes-url">URL</label>
+        <input id="cubes-url" type="text" readonly data-cubes-url />
+        <button type="button" class="icon" aria-label="URL をコピー" title="URL をコピー" data-cubes-copy-url>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="idle" d={COPY} /><path class="done" d={CHECK} /></svg>
+        </button>
+      </div>
+      <button type="button" class="app" data-cubes-share hidden>アプリで共有</button>
+      <p class="sr-only" role="status" data-cubes-share-message></p>
+    </div>
+  </dialog>
+
+  <p class="source">
+    元ネタ: <a href={STREAM} target="_blank" rel="noopener noreferrer">{STREAM_TITLE}（6:11:40 ごろから）<span class="sr-only">（外部サイトを新しいタブで開く）</span></a><br />
+    ※ゲームの終盤のネタバレを含みます。
+  </p>
+  {/* YouTube の「共有」→「埋め込む」のコード。見たことをおすすめや広告の調整に使わせないよう、プライバシー強化モードのドメインにする。 */}
+  <iframe
+    class="player"
+    src={`https://www.youtube-nocookie.com/embed/${VIDEO}?start=${START}`}
+    title={`YouTube のプレイヤー: ${STREAM_TITLE}`}
+    loading="lazy"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+    referrerpolicy="strict-origin-when-cross-origin"
+    allowfullscreen></iframe>
+  <p class="source">
+    配信のゲーム: <a href={GAME} target="_blank" rel="noopener noreferrer">絶対遵守（Steam）<span class="sr-only">（外部サイトを新しいタブで開く）</span></a>
+  </p>
+
+  <IndexLink />
+</Base>
+
+<script>
+  import {
+    applyBrush,
+    brushCells,
+    CAMERAS,
+    cellAt,
+    changedCells,
+    clampLength,
+    clampPitch,
+    corners,
+    decodeBoard,
+    encodeBoard,
+    filledBoard,
+    floorFaces,
+    moveCell,
+    nearestYaw,
+    pickFace,
+    project,
+    targetCell,
+    viewFrom,
+    visibleFaces,
+    visibleNormals,
+    wheelStep,
+    type Board,
+    type Brush,
+    type Camera,
+    type Color,
+    type Hit,
+    type Move,
+    type Point,
+    type Side,
+    type Tool,
+  } from '../../lib/4x4x4';
+  import { drawShareImage } from './_4x4x4/share-image';
+
+  /** ドラッグの 1px で回る角度（ラジアン）。 */
+  const TURN = 0.01;
+  /** これより動いたら、クリックではなくドラッグとみなす（px）。 */
+  const DRAG_SLOP = 6;
+  /** 上から・横からへカメラを回す時間（ミリ秒）。 */
+  const FLY = 320;
+  /** コピーや保存のあと、ボタンをチェックの絵にしておく時間（ミリ秒）。 */
+  const DONE = 2000;
+  const IMAGE_NAME = '4x4x4.png';
+  const TITLE = '言い訳キューブ';
+  /** Shift＋矢印キーの1回で回る角度（ラジアン）。 */
+  const KEY_TURN = Math.PI / 12;
+  const ANGLE: Camera = { yaw: Math.PI / 7, pitch: Math.PI / 6 };
+  const MOVES: Readonly<Record<string, Move>> = {
+    ArrowLeft: 'left',
+    ArrowRight: 'right',
+    ArrowUp: 'away',
+    ArrowDown: 'near',
+    PageUp: 'up',
+    PageDown: 'down',
+  };
+  const SVG = 'http://www.w3.org/2000/svg';
+
+  const root = document.querySelector<HTMLFormElement>('[data-cubes]')!;
+  const stage = root.querySelector<SVGSVGElement>('[data-cubes-stage]')!;
+  const keyboard = root.querySelector<HTMLElement>('[data-cubes-board]')!;
+  const cursorStatus = root.querySelector<HTMLElement>('[data-cubes-cursor]')!;
+  const message = root.querySelector<HTMLElement>('[data-cubes-message]')!;
+  const count = root.querySelector<HTMLElement>('[data-cubes-count]')!;
+  const acts = root.querySelectorAll<HTMLElement>('[data-cubes-act]');
+  const shareDialog = document.querySelector<HTMLDialogElement>('[data-cubes-share-dialog]')!;
+  const preview = shareDialog.querySelector<HTMLImageElement>('[data-cubes-preview]')!;
+  const urlField = shareDialog.querySelector<HTMLInputElement>('[data-cubes-url]')!;
+  const looks = root.querySelectorAll<HTMLButtonElement>('[data-cubes-look]');
+  const undo = root.querySelector<HTMLButtonElement>('[data-cubes-undo]')!;
+  const redo = root.querySelector<HTMLButtonElement>('[data-cubes-redo]')!;
+  const views = {
+    top: [...root.querySelectorAll<HTMLElement>('[data-cubes-view="top"] > span')],
+    side: [...root.querySelectorAll<HTMLElement>('[data-cubes-view="side"] > span')],
+  };
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  let board: Board = filledBoard(null);
+  const past: Board[] = [];
+  const future: Board[] = [];
+  let camera = ANGLE;
+  /** キーボードで選んでいるマス。マウスか指で触ったら消す。 */
+  let cursor: Point | null = null;
+  let lastCursor: Point = { x: 0, y: 3, z: 0 };
+  /** マウスが乗っているところ（投影と同じ単位）。 */
+  let pointer: DOMPoint | null = null;
+  let press: { id: number; x: number; y: number; camera: Camera; dragging: boolean } | null = null;
+  let pointerType = 'mouse';
+  let flight = 0;
+  let frame = 0;
+  const wheel = { height: 0, width: 0 };
+
+  const chosen = (name: string) => new FormData(root).get(name) as string;
+  const choose = (name: string, value: string) => {
+    root.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`)!.checked = true;
+  };
+  /** 次の選択肢に替える。最後の次は、最初に戻る。 */
+  function chooseNext(name: string): void {
+    const options = [...root.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)];
+    const next = options[(options.findIndex(({ checked }) => checked) + 1) % options.length]!;
+    next.checked = true;
+    // スクリプトで替えた選択は、読み上げられないため。
+    cursorStatus.textContent = next.labels![0]!.textContent.trim();
+    update();
+  }
+  const brushWith = (tool: Tool): Brush => ({
+    tool,
+    color: chosen('color') as Color,
+    height: Number(chosen('height')),
+    width: Number(chosen('width')),
+  });
+  const brush = () => brushWith(chosen('tool') as Tool);
+
+  function hitAt(at: DOMPoint): Hit | null {
+    return pickFace(board, camera, at.x, at.y);
+  }
+
+  function cellsAt(at: DOMPoint, { tool, height, width }: Brush): Point[] {
+    const hit = hitAt(at);
+    const target = hit && targetCell(hit, tool);
+    return target ? brushCells(target, { height, width }) : [];
+  }
+
+  const toStage = (event: MouseEvent) =>
+    new DOMPoint(event.clientX, event.clientY).matrixTransform(stage.getScreenCTM()!.inverse());
+
+  const keyOf = ({ x, y, z }: Point) => `${x}${y}${z}`;
+
+  interface Shape {
+    points: readonly Point[];
+    kind: string;
+    axis?: string;
+    color?: string;
+    mark?: string;
+  }
+
+  const shapes: SVGPolygonElement[] = [];
+
+  function paint(list: readonly Shape[]): void {
+    while (shapes.length < list.length) {
+      const shape = document.createElementNS(SVG, 'polygon');
+      stage.append(shape);
+      shapes.push(shape);
+    }
+    for (const [i, element] of shapes.entries()) {
+      const shape = list[i];
+      element.toggleAttribute('hidden', !shape);
+      if (!shape) continue;
+      element.setAttribute(
+        'points',
+        shape.points.map((corner) => project(corner, camera).map((n) => n.toFixed(3)).join()).join(' '),
+      );
+      for (const name of ['kind', 'axis', 'color', 'mark'] as const) {
+        const value = shape[name];
+        if (value) element.dataset[name] = value;
+        else delete element.dataset[name];
+      }
+    }
+  }
+
+  /** 「横から」がどちらから見た図かを示す、床の上の矢印。 */
+  function arrow(side: Side): Point[] {
+    const { yaw } = CAMERAS[side];
+    const at = (out: number, across: number) => ({
+      x: 2 + out * Math.sin(yaw) + across * Math.cos(yaw),
+      y: 2 + out * Math.cos(yaw) - across * Math.sin(yaw),
+      z: 0,
+    });
+    return [at(2.25, 0), at(2.7, -0.45), at(2.7, -0.18), at(3.2, -0.18), at(3.2, 0.18), at(2.7, 0.18), at(2.7, 0.45)];
+  }
+
+  function draw(): void {
+    frame = 0;
+    const side = chosen('side') as Side;
+    const current = brush();
+    const aimed = cursor ? brushCells(cursor, current) : pointer && !press?.dragging ? cellsAt(pointer, current) : [];
+    const changed = changedCells(board, aimed, current);
+    const marked = new Set(changed.map(keyOf));
+    const placing = current.tool === 'place';
+    const filled = (cell: Point) => cellAt(board, cell) !== null;
+    const ghost = (cell: Point) => placing && marked.has(keyOf(cell));
+    const faces = visibleFaces(
+      camera,
+      (cell) => filled(cell) || ghost(cell),
+      // 置く前の透けたキューブの奥には、今あるキューブの面が見えている。
+      (next, cell) => filled(next) || (ghost(next) && ghost(cell)),
+    );
+    const shape = ({ cell, normal }: Hit): Shape => ({
+      points: corners({ cell, normal }),
+      kind: 'cube',
+      axis: normal.x ? 'x' : normal.y ? 'y' : 'z',
+      color: marked.has(keyOf(cell)) && current.tool !== 'erase' ? current.color : cellAt(board, cell)!,
+      mark: marked.has(keyOf(cell)) ? current.tool : undefined,
+    });
+    paint([
+      ...floorFaces(camera).map((face) => ({ points: corners(face), kind: 'floor' })),
+      { points: arrow(side), kind: 'arrow' },
+      ...faces.map(shape),
+      // 変わるマスが無いときも、どこを選んでいるかが分かるよう、いちばん手前に重ねる。
+      ...(cursor ? visibleNormals(camera).map((normal) => ({ points: corners({ cell: cursor!, normal }), kind: 'cursor' })) : []),
+    ]);
+
+    for (const [name, direction] of [['top', 'top'], ['side', side]] as const) {
+      for (const [i, cell] of viewFrom(board, direction).flat().entries()) {
+        views[name][i]!.dataset.color = cell ?? 'none';
+      }
+    }
+    const [black, white] = (['black', 'white'] as const).map((color) => board.filter((cell) => cell === color).length) as [number, number];
+    const text = `黒 ${black}・白 ${white}・空き ${board.length - black - white}`;
+    // 同じ文を入れ直すと、回すだけで読み上げが繰り返されるため。
+    if (count.textContent !== text) count.textContent = text;
+    const tool = root.querySelector<HTMLInputElement>('input[name="tool"]:checked')!.labels![0]!.textContent.trim();
+    for (const act of acts) act.textContent = tool;
+    for (const button of looks) {
+      const pressed = looksFrom(lookOf(button));
+      button.setAttribute('aria-pressed', String(pressed));
+      button.title = pressed ? 'もう一度押すと、ななめに戻る' : '';
+    }
+    undo.disabled = past.length === 0;
+    redo.disabled = future.length === 0;
+  }
+
+  function update(): void {
+    frame ||= requestAnimationFrame(draw);
+  }
+
+  /** 今の形の URL。何も置いていなければ、ページそのものの URL。 */
+  function shareUrl(): string {
+    const url = new URL(location.href);
+    url.hash = board.some(Boolean) ? encodeBoard(board) : '';
+    return url.href;
+  }
+
+  function show(next: Board): void {
+    board = next;
+    message.textContent = '';
+    update();
+    try {
+      // 再読み込みで消えないようにし、アドレスバーの URL をそのまま渡しても同じ形が開くようにする。
+      history.replaceState(history.state, '', shareUrl());
+    } catch {
+      // Safari は短い間に何度も書き換えると拒む。共有のボタンは、アドレスバーではなく今の形から URL を作る。
+    }
+  }
+
+  function commit(next: Board): void {
+    if (next.every((cell, i) => cell === board[i])) return;
+    past.push(board);
+    future.length = 0;
+    show(next);
+  }
+
+  /** 元に戻す・やり直す。今の形は、反対へ戻れるように `to` に残す。 */
+  function travel(from: Board[], to: Board[]): void {
+    const next = from.pop();
+    if (!next) return;
+    to.push(board);
+    show(next);
+  }
+
+  function openShared(): void {
+    const code = location.hash.slice(1);
+    if (!code) return;
+    const shared = decodeBoard(code);
+    if (shared) commit(shared);
+    else message.textContent = 'URL の形を読めませんでした。途中で切れていないか確かめてください。';
+  }
+
+  function use(at: DOMPoint, tool: Tool): void {
+    const current = brushWith(tool);
+    commit(applyBrush(board, cellsAt(at, current), current));
+  }
+
+  const lookOf = (button: HTMLButtonElement) =>
+    CAMERAS[button.dataset.cubesLook === 'top' ? 'top' : (chosen('side') as Side)];
+  /** カメラが、今その向きにあるか。 */
+  const looksFrom = ({ yaw, pitch }: Camera) =>
+    Math.abs(nearestYaw(camera.yaw, yaw) - camera.yaw) + Math.abs(pitch - camera.pitch) < 0.001;
+
+  function look(target: Camera): void {
+    cancelAnimationFrame(flight);
+    const from = camera;
+    const to = { yaw: nearestYaw(from.yaw, target.yaw), pitch: target.pitch };
+    const start = performance.now();
+    const step = (now: number): void => {
+      const t = still.matches ? 1 : Math.min(1, Math.max(0, now - start) / FLY);
+      const eased = 1 - (1 - t) ** 3;
+      camera = {
+        yaw: from.yaw + (to.yaw - from.yaw) * eased,
+        pitch: from.pitch + (to.pitch - from.pitch) * eased,
+      };
+      update();
+      if (t < 1) flight = requestAnimationFrame(step);
+    };
+    step(start);
+  }
+
+  stage.addEventListener('pointerdown', (event) => {
+    pointerType = event.pointerType;
+    cursor = null;
+    if (event.button !== 0 || press) return;
+    cancelAnimationFrame(flight);
+    stage.setPointerCapture(event.pointerId);
+    press = { id: event.pointerId, x: event.clientX, y: event.clientY, camera, dragging: false };
+  });
+
+  function blurIf(selector: string): void {
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused.matches(selector)) focused.blur();
+  }
+  // クリックしたボタンにフォーカスが残っていると、スペースキーでもう一度押してしまうため。Tab で選んだものは外さない。
+  stage.addEventListener('pointerenter', () => blurIf(':not(:focus-visible)'));
+  // クリックで立体にフォーカスが移ると、次にスペースキーを押したとき、枠と案内がキーボード用に替わるため。
+  stage.addEventListener('mousedown', (event) => {
+    event.preventDefault();
+    blurIf(':not([data-cubes-board])');
+  });
+
+  stage.addEventListener('pointermove', (event) => {
+    // 指では、乗せるだけの操作が無いので、置く前の形は出さない。
+    if (event.pointerType !== 'touch') pointer = toStage(event);
+    cursor = null;
+    if (press?.id === event.pointerId) {
+      const dx = event.clientX - press.x;
+      const dy = event.clientY - press.y;
+      if (Math.hypot(dx, dy) > DRAG_SLOP) press.dragging = true;
+      if (press.dragging) {
+        camera = { yaw: press.camera.yaw - dx * TURN, pitch: clampPitch(press.camera.pitch + dy * TURN) };
+      }
+    }
+    update();
+  });
+
+  stage.addEventListener('pointerup', (event) => {
+    if (press?.id !== event.pointerId) return;
+    const clicked = !press.dragging;
+    press = null;
+    if (clicked) use(toStage(event), chosen('tool') as Tool);
+    update();
+  });
+
+  stage.addEventListener('pointercancel', () => {
+    press = null;
+    update();
+  });
+
+  stage.addEventListener('pointerleave', () => {
+    pointer = null;
+    update();
+  });
+
+  stage.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+    // 長押しでも来るので、指では消さない。
+    if (pointerType === 'touch') return;
+    // Mac の control＋クリックでは、このあとの pointerup で置いてしまうため。
+    press = null;
+    use(toStage(event), 'erase');
+  });
+
+  stage.addEventListener(
+    'wheel',
+    (event) => {
+      // 立体と床の外では、ページのスクロールのままにする。ctrl はブラウザの拡大。
+      if (event.ctrlKey || !hitAt(toStage(event))) return;
+      event.preventDefault();
+      const sideways = event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY);
+      const name = sideways ? 'width' : 'height';
+      // Shift を押すと、ブラウザによって deltaX に入れ替わる。上に回すと増える向きは、どちらでも同じにする。
+      const amount = event.shiftKey ? -(event.deltaY || event.deltaX) : sideways ? event.deltaX : -event.deltaY;
+      const { step, stored } = wheelStep(wheel[name], amount * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 20 : 1));
+      wheel[name] = stored;
+      if (!step) return;
+      choose(name, String(clampLength(Number(chosen(name)) + step)));
+      update();
+    },
+    { passive: false },
+  );
+
+  document.addEventListener('keydown', (event) => {
+    if (shareDialog.open || event.code !== 'Space' || event.ctrlKey || event.metaKey || event.altKey) return;
+    // 立体を触っていないときは、ページのスクロールや、選んだボタンを押すキーのままにする。
+    const focused = document.activeElement;
+    if (focused !== keyboard && (!pointer || focused?.matches('a, button, input'))) return;
+    event.preventDefault();
+    if (!event.repeat) chooseNext(event.shiftKey ? 'tool' : 'color');
+  });
+
+  keyboard.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const move = MOVES[event.key];
+    const applies = event.key === 'Enter';
+    const erases = event.key === 'Delete' || event.key === 'Backspace';
+    if (!move && !applies && !erases) return;
+    event.preventDefault();
+    if (move && event.shiftKey) {
+      cancelAnimationFrame(flight);
+      const turn = { left: 1, right: -1 }[move as string] ?? 0;
+      const tilt = { away: -1, near: 1 }[move as string] ?? 0;
+      camera = { yaw: camera.yaw + turn * KEY_TURN, pitch: clampPitch(camera.pitch + tilt * KEY_TURN) };
+    } else if (move) {
+      // はじめの1回は、動かさずに、今いるマスを見せる。
+      cursor = cursor ? moveCell(cursor, move, camera) : lastCursor;
+    } else {
+      cursor ??= lastCursor;
+      const current = brushWith(erases ? 'erase' : (chosen('tool') as Tool));
+      commit(applyBrush(board, brushCells(cursor, current), current));
+    }
+    if (cursor) {
+      lastCursor = cursor;
+      const { x, y, z } = cursor;
+      const cell = { black: '黒', white: '白', none: '空き' }[cellAt(board, cursor) ?? 'none'];
+      cursorStatus.textContent = `左から${x + 1}、奥から${y + 1}、下から${z + 1}、${cell}`;
+    }
+    update();
+  });
+  keyboard.addEventListener('blur', () => {
+    cursor = null;
+    update();
+  });
+
+  root.addEventListener('change', update);
+  root.addEventListener('submit', (event) => event.preventDefault());
+  for (const button of looks) {
+    button.addEventListener('click', () => {
+      const target = lookOf(button);
+      look(looksFrom(target) ? ANGLE : target);
+    });
+  }
+  undo.addEventListener('click', () => travel(past, future));
+  redo.addEventListener('click', () => travel(future, past));
+  document.addEventListener('keydown', (event) => {
+    if (shareDialog.open || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    // ⌘＋Y は、Mac のブラウザが履歴を開くキーなので取らない。
+    const redoes = key === 'z' ? event.shiftKey : key === 'y' && event.ctrlKey;
+    if (key !== 'z' && !redoes) return;
+    event.preventDefault();
+    if (redoes) travel(future, past);
+    else travel(past, future);
+  });
+  root.querySelector('[data-cubes-fill]')!.addEventListener('click', () => commit(filledBoard(chosen('color') as Color)));
+  root.querySelector('[data-cubes-clear]')!.addEventListener('click', () => commit(filledBoard(null)));
+
+  /** 共有のダイアログを開いたときの形の画像。 */
+  let image: Promise<Blob>;
+  root.querySelector('[data-cubes-share-open]')!.addEventListener('click', async () => {
+    const side = root.querySelector<HTMLInputElement>('input[name="side"]:checked')!;
+    const drawing = (image = drawShareImage(root, {
+      board,
+      camera: ANGLE,
+      side: side.value as Side,
+      sideLabel: side.labels![0]!.textContent.trim(),
+      arrow: arrow(side.value as Side),
+    }));
+    urlField.value = shareUrl();
+    report('');
+    preview.hidden = true;
+    shareDialog.showModal();
+    const blob = await drawing;
+    // 描いているあいだに閉じて、別の形で開き直したら、次の画像に任せる。
+    if (drawing !== image) return;
+    URL.revokeObjectURL(preview.src);
+    preview.src = URL.createObjectURL(blob);
+    preview.hidden = false;
+  });
+
+  // URL をドラッグで選び、ダイアログの外で離したときは、閉じない。
+  let pressedOutside = false;
+  shareDialog.addEventListener('pointerdown', (event) => {
+    pressedOutside = event.target === shareDialog;
+  });
+  shareDialog.addEventListener('click', (event) => {
+    if (pressedOutside && event.target === shareDialog) shareDialog.close();
+  });
+  shareDialog.querySelector('[data-cubes-share-close]')!.addEventListener('click', () => shareDialog.close());
+
+  const result = shareDialog.querySelector<HTMLElement>('[data-cubes-share-message]')!;
+  const doneTimers = new Map<HTMLElement, number>();
+  /** 結果を伝える。できたことは、押したボタン（`done`）の絵で分かるので、文は読み上げだけにする。 */
+  function report(text: string, done?: HTMLElement): void {
+    result.textContent = text;
+    result.classList.toggle('sr-only', !text || Boolean(done));
+    if (!done) return;
+    done.dataset.cubesDone = '';
+    clearTimeout(doneTimers.get(done));
+    doneTimers.set(
+      done,
+      window.setTimeout(() => delete done.dataset.cubesDone, DONE),
+    );
+  }
+
+  const copyImage = shareDialog.querySelector<HTMLButtonElement>('[data-cubes-copy-image]')!;
+  copyImage.addEventListener('click', async () => {
+    try {
+      // 画像ができるのを待ってから呼ぶと、Safari が拒む。
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': image })]);
+      report('画像をコピーしました', copyImage);
+    } catch {
+      report('画像をコピーできませんでした。プレビューの画像から直接コピーするか、保存してください。');
+    }
+  });
+
+  const save = shareDialog.querySelector<HTMLButtonElement>('[data-cubes-save]')!;
+  save.addEventListener('click', async () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await image);
+    link.download = IMAGE_NAME;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    report('画像を保存しました', save);
+  });
+
+  urlField.addEventListener('click', () => urlField.select());
+  const copyUrl = shareDialog.querySelector<HTMLButtonElement>('[data-cubes-copy-url]')!;
+  copyUrl.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(urlField.value);
+      report('URL をコピーしました', copyUrl);
+    } catch {
+      report('URL をコピーできませんでした。欄から直接コピーしてください。');
+    }
+  });
+
+  const shareButton = shareDialog.querySelector<HTMLButtonElement>('[data-cubes-share]')!;
+  const sharesImage = navigator.canShare?.({ files: [new File([], IMAGE_NAME, { type: 'image/png' })] }) ?? false;
+  shareButton.hidden = !('share' in navigator);
+  shareButton.addEventListener('click', async () => {
+    report('');
+    try {
+      const files = sharesImage ? [new File([await image], IMAGE_NAME, { type: 'image/png' })] : undefined;
+      // 受け取るアプリが `url` を使うとは限らないので、文に入れる。
+      await navigator.share({ files, text: `${TITLE}\n${urlField.value}` });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      report('共有できませんでした。画像か URL をコピーして使ってください。');
+    }
+  });
+
+  // 同じタブで、別の形の URL を開いたとき。
+  window.addEventListener('hashchange', () => {
+    shareDialog.close();
+    openShared();
+  });
+  openShared();
+  draw();
+</script>
+
+<style>
+  @layer pages {
+    h1 {
+      margin: 0;
+    }
+
+    /* キューブの色。面の向き（x・y・z）ごとに明るさを変える。共有の画像（share-image.ts）も、ここから読む。 */
+    .cubes {
+      --cube-black-x: #17171c;
+      --cube-black-y: #2a2a32;
+      --cube-black-z: #43434d;
+      --cube-black-edge: #9a9aa8;
+      --cube-white-x: #cdd8ea;
+      --cube-white-y: #e6ecf6;
+      --cube-white-z: #fff;
+      --cube-white-edge: var(--cube-ink);
+      --cube-ink: #1a1a1f;
+      --cube-none: #dbe6f5;
+      --cube-floor: #eef4fb;
+      --cube-floor-edge: #8fa6c9;
+
+      display: grid;
+      grid-template:
+        "stage views" auto
+        "tools tools" auto
+        "actions actions" auto / minmax(0, 1fr) 13rem;
+      gap: var(--space-6);
+      width: 100%;
+      max-width: 52rem;
+      margin: var(--space-10) auto 0;
+      border: var(--border-card) solid var(--color-outline);
+      border-radius: var(--radius-card);
+      padding: clamp(var(--space-4), 4vw, var(--space-8));
+      box-shadow: var(--offset-card) var(--offset-card) 0 var(--color-outline);
+    }
+
+    .stage {
+      position: relative;
+      grid-area: stage;
+    }
+
+    .board {
+      border-radius: var(--radius-thumb);
+    }
+
+    .history {
+      position: absolute;
+      top: 0;
+      right: 0;
+      display: flex;
+      gap: var(--space-2);
+    }
+
+    .history button {
+      width: var(--tap-size);
+      padding: 0;
+    }
+
+    .board svg {
+      display: block;
+      width: 100%;
+      cursor: pointer;
+      touch-action: none;
+      -webkit-user-select: none;
+      /* stylelint-disable-next-line plugin/use-baseline -- Safari は上の接頭辞付きを読み、ほかのブラウザがこれを読む */
+      user-select: none;
+    }
+
+    .hint {
+      margin-top: var(--space-2);
+      font-size: var(--text-small);
+    }
+
+    .hint ul {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--space-1) var(--space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .hint ul + ul {
+      margin-top: var(--space-2);
+    }
+
+    .hint li {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+      white-space: nowrap;
+    }
+
+    .hint li > span {
+      display: flex;
+    }
+
+    .hint b {
+      margin-left: 2px;
+    }
+
+    .hint kbd {
+      border: 1.5px solid var(--color-outline);
+      border-radius: 0.375rem;
+      padding: 0 0.375rem;
+      font: inherit;
+      font-size: 0.8125rem;
+      line-height: 1.5rem;
+    }
+
+    .hint svg {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .hint .pressed {
+      fill: currentColor;
+      stroke: none;
+    }
+
+    .hint.touch,
+    .hint.keys,
+    .board:focus-visible ~ .hint {
+      display: none;
+    }
+
+    .board:focus-visible ~ .hint.keys {
+      display: block;
+    }
+
+    @media (hover: none) {
+      .hint.touch {
+        display: block;
+      }
+
+      .hint.mouse {
+        display: none;
+      }
+    }
+
+    .views {
+      grid-area: views;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-5);
+    }
+
+    .view {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+
+    .view button {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      border: 0;
+      padding: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .name {
+      font-weight: 700;
+    }
+
+    .view .name {
+      position: relative;
+      align-self: center;
+      border-radius: 0.5rem;
+      padding: 0 var(--space-3) 0.375rem;
+    }
+
+    .view button:hover .name {
+      text-decoration-line: underline;
+    }
+
+    /* 今その向きで見ている印。選択肢の選択中（.choices）とそろえる。 */
+    .view [aria-pressed="true"] .name {
+      background-color: var(--color-frame);
+    }
+
+    .view [aria-pressed="true"] .name::after {
+      content: "";
+      position: absolute;
+      bottom: 3px;
+      left: calc(50% - 0.625rem);
+      width: 1.25rem;
+      border-bottom: 3px solid;
+    }
+
+    .grid {
+      position: relative;
+      isolation: isolate;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      width: 100%;
+      padding: 1px;
+      aspect-ratio: 1;
+      /* ハイコントラストで地の色が消えると、黒と白と空きの見分けがつかないため。 */
+      /* stylelint-disable-next-line plugin/use-baseline -- 強制カラーのあるブラウザでだけ効けばよく、無いブラウザでは読まれないだけ */
+      forced-color-adjust: none;
+    }
+
+    .grid::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border: 3px solid var(--cube-ink);
+    }
+
+    .grid > span {
+      z-index: 1;
+      margin: -1px;
+      border: 2px solid var(--cube-ink);
+    }
+
+    /* 明るい線は、黒どうしの境目だけに残す。ほかの境目と外枠は、上に重なる濃い線で隠れる。 */
+    .grid > [data-color="black"] {
+      z-index: 0;
+      border-color: var(--cube-black-edge);
+      background: var(--cube-ink);
+    }
+
+    /* 空きは、白いキューブと見分けがつくよう、斜線にする。 */
+    .grid > span:not([data-color="black"], [data-color="white"]) {
+      background: repeating-linear-gradient(-45deg, var(--cube-none) 0 3px, var(--cube-white-z) 3px 7px);
+    }
+
+    .grid > [data-color="white"] {
+      background: var(--cube-white-z);
+    }
+
+    .tools {
+      grid-area: tools;
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-4) var(--space-6);
+    }
+
+    .choices {
+      display: flex;
+      margin: 0;
+      border: 0;
+      padding: 0;
+      min-width: 0;
+    }
+
+    .choices legend {
+      margin-bottom: var(--space-1);
+      padding: 0;
+      font-size: var(--text-small);
+      font-weight: 700;
+    }
+
+    .choices label {
+      position: relative;
+      flex: 1;
+      cursor: pointer;
+    }
+
+    .choices input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .choices label > span {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-1);
+      min-width: var(--tap-size);
+      min-height: var(--tap-size);
+      margin-left: -2px;
+      border: 2px solid var(--color-outline);
+      padding: 0 var(--space-2);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .choices label:first-of-type > span {
+      margin-left: 0;
+      border-radius: 0.75rem 0 0 0.75rem;
+    }
+
+    .choices label:last-of-type > span {
+      border-radius: 0 0.75rem 0.75rem 0;
+    }
+
+    /* 濃く塗ると黒いキューブに見えるので、塗りはキューブの色だけに使う。 */
+    .choices input:checked + span {
+      background-color: var(--color-frame);
+    }
+
+    /* 枠につなげると、厚みのあるキーが浮いて見えるので離す。地の色が消えるハイコントラストでも残るよう、枠線で引く。 */
+    .choices input:checked + span::after {
+      content: "";
+      position: absolute;
+      bottom: 5px;
+      width: 1.25rem;
+      border-bottom: 3px solid;
+    }
+
+    .choices input:focus-visible + span {
+      outline: 2px solid var(--color-link);
+      outline-offset: 2px;
+    }
+
+    .choices.small label > span {
+      padding: 0;
+      font-size: var(--text-small);
+    }
+
+    .share {
+      width: min(38rem, calc(100% - 1rem));
+      max-width: none;
+      max-height: calc(100svh - 2rem);
+      border: var(--border-sticker) solid var(--color-outline);
+      border-radius: var(--radius-tile);
+      padding: 0;
+      box-shadow: var(--offset-tile) var(--offset-tile) 0 var(--color-outline);
+    }
+
+    .share::backdrop {
+      background-color: color-mix(in srgb, var(--color-outline) 60%, transparent);
+    }
+
+    .share-body {
+      display: grid;
+      gap: var(--space-3);
+      padding: clamp(var(--space-4), 4vw, var(--space-6));
+    }
+
+    .share h2,
+    .share p {
+      margin: 0;
+    }
+
+    .share h2 {
+      font-size: var(--text-base);
+    }
+
+    .share [hidden] {
+      display: none;
+    }
+
+    .share-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* 画像ができる前から場所を取り、下の欄を動かさない。 */
+    .preview {
+      border: 2px solid var(--color-frame);
+      aspect-ratio: 16 / 9;
+    }
+
+    .preview img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .image-buttons {
+      display: flex;
+      justify-content: flex-end;
+      gap: var(--space-2);
+    }
+
+    .url {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: var(--space-1);
+    }
+
+    .url .name {
+      grid-column: 1 / -1;
+    }
+
+    /* コピーのボタンを、欄の右端に重ねる。 */
+    .url input {
+      grid-area: 2 / 1 / auto / -1;
+      min-height: var(--tap-size);
+      border: 2px solid var(--color-outline);
+      border-radius: 0.75rem;
+      padding: 0 var(--tap-size) 0 var(--space-3);
+      background-color: var(--color-surface);
+      color: inherit;
+      font: inherit;
+      text-overflow: ellipsis;
+    }
+
+    /* 離すと枠が二重に見えるので、欄の枠に重ねて1本にする。 */
+    .url input:focus-visible {
+      outline-width: 4px;
+      outline-offset: -2px;
+    }
+
+    .actions {
+      grid-area: actions;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    /* 幅が文字の長さで変わると、長いほうが大事に見えるので、そろえる。 */
+    .pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-3);
+    }
+
+    .stage button,
+    .share button,
+    .actions button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      white-space: nowrap;
+      min-height: var(--tap-size);
+      border: 2px solid var(--color-outline);
+      border-radius: var(--radius-pill);
+      padding: 0 var(--space-4);
+      background-color: var(--color-surface);
+      color: inherit;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 絵の枠と、長いほう（5文字）に合わせた文字の枠。文字数が違っても、絵と文字の頭がそろう。 */
+    .pair button {
+      display: grid;
+      grid-template-columns: 1.5rem 5em;
+      justify-items: start;
+    }
+
+    .open-share {
+      margin-left: auto;
+    }
+
+    .share .app {
+      justify-self: center;
+      margin-top: var(--space-3);
+    }
+
+    .history button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .share .icon {
+      width: var(--tap-size);
+      padding: 0;
+    }
+
+    /* 押せる広さは保ち、塗るところだけを、欄の枠に触れない大きさにする。 */
+    .url .icon {
+      grid-area: 2 / 2;
+      border: 0;
+      border-radius: 0.75rem;
+      padding: 0.375rem;
+      background-clip: content-box;
+      outline-offset: -0.375rem;
+    }
+
+    .share .icon[data-cubes-done] {
+      background-color: var(--color-outline);
+      color: var(--color-text-on-fill);
+    }
+
+    .icon .done,
+    .icon[data-cubes-done] .idle {
+      display: none;
+    }
+
+    .icon[data-cubes-done] .done {
+      display: inline;
+    }
+
+    .history svg,
+    .share svg,
+    .choices svg,
+    .actions svg {
+      flex: none;
+      width: 1.5rem;
+      height: 1.5rem;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .actions .empty {
+      stroke-width: 1.25;
+      stroke-dasharray: 1.6 2.4;
+    }
+
+    .cubes .cube {
+      --edge: var(--cube-white-edge);
+      --top: var(--cube-white-z);
+      --left: var(--cube-white-y);
+      --right: var(--cube-white-x);
+
+      stroke: var(--edge);
+      stroke-width: 1;
+    }
+
+    .cubes .cube.black,
+    .cubes:has([name="color"][value="black"]:checked) .cube.chosen {
+      --edge: var(--cube-black-edge);
+      --top: var(--cube-black-z);
+      --left: var(--cube-black-y);
+      --right: var(--cube-black-x);
+    }
+
+    .cube .top {
+      fill: var(--top);
+    }
+
+    .cube .left {
+      fill: var(--left);
+    }
+
+    .cube .right {
+      fill: var(--right);
+    }
+
+    .choices .cube {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+
+    .message {
+      flex: 1 0 100%;
+      margin: 0;
+    }
+
+    /* 読み上げの対象から外れないよう、消さずに、行の隙間だけを打ち消す。 */
+    .message:empty {
+      margin-top: calc(-1 * var(--space-3));
+    }
+
+    .source {
+      margin: var(--space-8) 0 0;
+      text-align: center;
+    }
+
+    .player + .source {
+      margin-top: var(--space-4);
+    }
+
+    /* YouTube の規約で、プレイヤーは 200px 四方より小さくできず、どこも隠せない（角も丸く切らない）。 */
+    .player {
+      display: block;
+      box-sizing: content-box;
+      width: calc(100% - 2 * var(--border-sticker));
+      max-width: 40rem;
+      min-height: 200px;
+      margin: var(--space-4) auto 0;
+      border: var(--border-sticker) solid var(--color-outline);
+      aspect-ratio: 16 / 9;
+    }
+
+    @media (max-width: 40rem) {
+      .cubes {
+        grid-template:
+          "stage" auto
+          "tools" auto
+          "views" auto
+          "actions" auto / minmax(0, 1fr);
+        margin-top: var(--space-8);
+        border-width: var(--border-sticker);
+        border-radius: var(--radius-tile);
+        box-shadow: var(--offset-tile) var(--offset-tile) 0 var(--color-outline);
+      }
+
+      /* 立体が小さくなり、上のボタンが立体の角に重なるため。 */
+      .stage {
+        padding-top: var(--space-8);
+      }
+
+      .pair {
+        flex: 1 0 100%;
+      }
+
+      .pair button {
+        padding: 0 var(--space-2);
+      }
+
+      .views {
+        flex-direction: row;
+      }
+
+      .view {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .choices.small label > span {
+        min-width: 0;
+      }
+
+      /* 360px の幅で、ツールと色を1行に収める。 */
+      .tools {
+        column-gap: var(--space-4);
+      }
+    }
+  }
+</style>
+
+{/* 中の <polygon> はスクリプトが足すので、Astro のスコープ用の属性が付かない。 */}
+<style is:global>
+  @layer pages {
+    [data-cubes-stage] polygon {
+      stroke: var(--cube-ink);
+      stroke-width: 0.03;
+      stroke-linejoin: round;
+    }
+
+    [data-cubes-stage] polygon[hidden] {
+      display: none;
+    }
+
+    [data-cubes-stage] [data-kind="floor"] {
+      fill: var(--cube-floor);
+      stroke: var(--cube-floor-edge);
+    }
+
+    [data-cubes-stage] [data-kind="cursor"] {
+      fill: none;
+      stroke: var(--color-decor-pink);
+      stroke-width: 0.09;
+    }
+
+    [data-cubes-stage] [data-kind="arrow"] {
+      fill: var(--color-decor-pink);
+      stroke: none;
+    }
+
+    [data-cubes-stage] [data-color="white"] {
+      fill: var(--cube-white-z);
+    }
+
+    [data-cubes-stage] [data-color="white"][data-axis="y"] {
+      fill: var(--cube-white-y);
+    }
+
+    [data-cubes-stage] [data-color="white"][data-axis="x"] {
+      fill: var(--cube-white-x);
+    }
+
+    [data-cubes-stage] [data-color="black"] {
+      fill: var(--cube-black-z);
+      stroke: var(--cube-black-edge);
+    }
+
+    [data-cubes-stage] [data-color="black"][data-axis="y"] {
+      fill: var(--cube-black-y);
+    }
+
+    [data-cubes-stage] [data-color="black"][data-axis="x"] {
+      fill: var(--cube-black-x);
+    }
+
+    [data-cubes-stage] [data-mark] {
+      stroke: var(--color-decor-pink);
+      stroke-width: 0.06;
+    }
+
+    [data-cubes-stage] [data-mark="place"] {
+      fill-opacity: 0.6;
+    }
+
+    [data-cubes-stage] [data-mark="erase"] {
+      fill-opacity: 0.25;
+    }
+  }
+</style>

@@ -1,0 +1,91 @@
+---
+// 一覧（src/pages/play/index.astro）のカードの絵。立体と、上から・右からの図を、ページと同じ投影で描く。
+// 形は、床から1色ずつ柱を立てたもの。「上から」は元ネタの問題の図と同じ並びだが、立体にすると別の問題になるので、ネタバレとは扱わない。
+import { cellAt, corners, decodeBoard, project, viewFrom, visibleFaces, type Point } from '../../../lib/4x4x4';
+
+const CAMERA = { yaw: Math.PI / 5, pitch: Math.PI / 6 };
+const board = decodeBoard('gxCcW8OqLomOPaXMC')!;
+
+const filled = (cell: Point) => cellAt(board, cell) !== null;
+const points = (list: readonly Point[]) => list.map((corner) => project(corner, CAMERA).map((n) => n.toFixed(3)).join()).join(' ');
+const faces = visibleFaces(CAMERA, filled, filled).map((face) => ({
+  points: points(corners(face)),
+  color: cellAt(board, face.cell),
+  axis: face.normal.x ? 'x' : face.normal.y ? 'y' : 'z',
+}));
+const views = (['top', 'right'] as const).map((direction, row) => {
+  const cells = viewFrom(board, direction).flat().map((color, i) => ({ color, x: i % 4, y: Math.floor(i / 4) }));
+  // 白を後に描き、黒の明るい線を、黒どうしの境目だけに残す（ページの図と同じ）。
+  return { y: 20 + row * 88, cells: [...cells.filter(({ color }) => color === 'black'), ...cells.filter(({ color }) => color === 'white')] };
+});
+---
+
+<div class="art">
+  <svg viewBox="0 0 320 200" aria-hidden="true" focusable="false">
+    <g transform="translate(111 100) scale(27)">
+      {faces.map(({ points, color, axis }) => <polygon points={points} data-color={color} data-axis={axis} />)}
+    </g>
+    {
+      views.map(({ y, cells }) => (
+        <g transform={`translate(220 ${y}) scale(18)`}>
+          {cells.map(({ color, x, y }) => <rect x={x} y={y} width="1" height="1" data-color={color} />)}
+          <rect class="frame" width="4" height="4" />
+        </g>
+      ))
+    }
+  </svg>
+</div>
+
+<style>
+  @layer pages {
+    .art {
+      overflow: hidden;
+      border: var(--border-thumb) solid var(--color-outline);
+      border-radius: var(--radius-thumb);
+      background-color: var(--color-fill-pale);
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    polygon,
+    rect {
+      stroke: #1a1a1f;
+      stroke-width: 0.05;
+      stroke-linejoin: round;
+    }
+
+    [data-color="white"] {
+      fill: #fff;
+    }
+
+    [data-color="white"][data-axis="y"] {
+      fill: #e6ecf6;
+    }
+
+    [data-color="white"][data-axis="x"] {
+      fill: #cdd8ea;
+    }
+
+    [data-color="black"] {
+      fill: #43434d;
+      stroke: #9a9aa8;
+    }
+
+    [data-color="black"][data-axis="y"] {
+      fill: #2a2a32;
+    }
+
+    [data-color="black"][data-axis="x"] {
+      fill: #17171c;
+    }
+
+    .frame {
+      fill: none;
+      stroke-width: 0.12;
+    }
+  }
+</style>

@@ -10,7 +10,7 @@
 export const AXE_TAGS = ["wcag2a", "wcag2aa"];
 
 /**
- * 第三者の埋め込み（YouTube）。axe は Playwright 経由だと cross-origin の iframe の中まで降りていくが、中は第三者の出力で
+ * 第三者の埋め込み（YouTube。プライバシー強化モードの youtube-nocookie.com も）。axe は Playwright 経由だと cross-origin の iframe の中まで降りていくが、中は第三者の出力で
  * こちらからは直せない。直せないものを毎回赤くすると、直すべき違反が埋もれるので見ない。
  */
-export const THIRD_PARTY_EMBED = 'iframe[src*="youtube.com"]';
+export const THIRD_PARTY_EMBED = 'iframe[src^="https://www.youtube"]';

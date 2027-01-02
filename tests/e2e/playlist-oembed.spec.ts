@@ -122,10 +122,11 @@ for (const scenario of [
   );
 }
 
-test("共通ブラウザ検査では YouTube の両ホストを名前解決で遮断する", async ({ page }) => {
+test("共通ブラウザ検査では YouTube のホストを名前解決で遮断する", async ({ page }) => {
   await page.goto("/");
   const urls = [
     "https://www.youtube.com/oembed?url=test",
+    "https://www.youtube-nocookie.com/embed/test",
     "https://i.ytimg.com/vi/fixture/hqdefault.jpg",
   ];
   for (const url of urls) {
