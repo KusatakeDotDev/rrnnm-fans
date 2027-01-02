@@ -22,6 +22,11 @@ const SIDES = [
   { value: 'right', label: '右' },
   { value: 'back', label: '奥' },
 ];
+/** 共有欄の、絵だけのボタンの絵。押したあと、しばらく CHECK に替わる。 */
+const COPY = 'M9 9h11v11H9zM5.5 15H4V4h11v1.5';
+const COPY_IMAGE = 'M7.5 7.5h14v14h-14zM4 16.5H2.5v-14h14V4M11.5 11.5h.01M7.5 19l3.5-3 2.5 2 4-4.5 4 4';
+const SAVE = 'M12 4v11M7.5 10.5 12 15l4.5-4.5M4 16v4h16v-4';
+const CHECK = 'M5 12.5l5 5L19.5 7';
 const LENGTHS = ['1', '2', '3', '4'].map((value) => ({ value, label: value }));
 const GROUPS = [
   { name: 'tool', legend: '道具', options: TOOLS, initial: 'place' },
@@ -120,25 +125,35 @@ const GROUPS = [
     <div class="share" role="group" aria-labelledby="cubes-share">
       <div class="share-head">
         <p class="name" id="cubes-share">この形を共有</p>
-        <button type="button" data-cubes-share hidden>アプリで共有</button>
+        <button type="button" data-cubes-share hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="18" cy="5.5" r="2.5" />
+            <circle cx="6" cy="12" r="2.5" />
+            <circle cx="18" cy="18.5" r="2.5" />
+            <path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1" />
+          </svg>
+          アプリで共有
+        </button>
       </div>
       <div class="preview">
         <img width="1200" height="675" alt="今の形を、ななめ・上から・横からの3つの向きで並べた画像" data-cubes-preview hidden />
       </div>
-      <div class="copies">
-        <div class="pair">
-          <button type="button" data-cubes-copy-image>画像をコピー</button>
-          <button type="button" data-cubes-save>画像を保存</button>
-        </div>
-        <label class="url">
-          <span class="name">URL</span>
-          <input type="text" readonly data-cubes-url />
-        </label>
-        <div class="pair">
-          <button type="button" data-cubes-copy-url>URL をコピー</button>
-        </div>
-        <p role="status" data-cubes-message></p>
+      <div class="image-buttons">
+        <button type="button" class="icon" aria-label="画像をコピー" title="画像をコピー" data-cubes-copy-image>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="idle" d={COPY_IMAGE} /><path class="done" d={CHECK} /></svg>
+        </button>
+        <button type="button" class="icon" aria-label="画像を保存" title="画像を保存" data-cubes-save>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="idle" d={SAVE} /><path class="done" d={CHECK} /></svg>
+        </button>
       </div>
+      <div class="url">
+        <label class="name" for="cubes-url">URL</label>
+        <input id="cubes-url" type="text" readonly data-cubes-url />
+        <button type="button" class="icon" aria-label="URL をコピー" title="URL をコピー" data-cubes-copy-url>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="idle" d={COPY} /><path class="done" d={CHECK} /></svg>
+        </button>
+      </div>
+      <p role="status" data-cubes-message></p>
     </div>
     <p class="sr-only" role="status" data-cubes-cursor></p>
   </form>
@@ -194,6 +209,8 @@ const GROUPS = [
   const FLY = 320;
   /** 形が変わってから、共有の画像を描き直すまでの間（ミリ秒）。続けて置いているあいだは描かない。 */
   const PREVIEW_DELAY = 200;
+  /** コピーや保存のあと、ボタンをチェックの絵にしておく時間（ミリ秒）。 */
+  const DONE = 2000;
   const IMAGE_NAME = '4x4x4.png';
   const TITLE = '言い訳キューブ';
   /** Shift＋矢印キーの1回で回る角度（ラジアン）。 */
@@ -627,32 +644,48 @@ const GROUPS = [
     { rootMargin: '200px' },
   ).observe(preview.parentElement!);
 
-  root.querySelector('[data-cubes-copy-image]')!.addEventListener('click', async () => {
+  const doneTimers = new Map<HTMLElement, number>();
+  /** できたことを、押したボタンの絵と、読み上げで伝える。 */
+  function succeed(button: HTMLElement, text: string): void {
+    message.textContent = '';
+    cursorStatus.textContent = text;
+    button.dataset.cubesDone = '';
+    clearTimeout(doneTimers.get(button));
+    doneTimers.set(
+      button,
+      window.setTimeout(() => delete button.dataset.cubesDone, DONE),
+    );
+  }
+
+  const copyImage = root.querySelector<HTMLButtonElement>('[data-cubes-copy-image]')!;
+  copyImage.addEventListener('click', async () => {
     try {
       // 画像ができるのを待ってから呼ぶと、Safari が拒む。
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': shareImage() })]);
-      message.textContent = '画像をコピーしました';
+      succeed(copyImage, '画像をコピーしました');
     } catch {
       message.textContent = '画像をコピーできませんでした。プレビューの画像から直接コピーするか、保存してください。';
     }
   });
 
-  root.querySelector('[data-cubes-save]')!.addEventListener('click', async () => {
-    message.textContent = '';
+  const save = root.querySelector<HTMLButtonElement>('[data-cubes-save]')!;
+  save.addEventListener('click', async () => {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(await shareImage());
     link.download = IMAGE_NAME;
     link.click();
     URL.revokeObjectURL(link.href);
+    succeed(save, '画像を保存しました');
   });
 
   urlField.addEventListener('click', () => urlField.select());
-  root.querySelector('[data-cubes-copy-url]')!.addEventListener('click', async () => {
+  const copyUrl = root.querySelector<HTMLButtonElement>('[data-cubes-copy-url]')!;
+  copyUrl.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(shareUrl());
-      message.textContent = 'URL をコピーしました';
+      succeed(copyUrl, 'URL をコピーしました');
     } catch {
-      message.textContent = 'URL をコピーできませんでした。上の欄から直接コピーしてください。';
+      message.textContent = 'URL をコピーできませんでした。欄から直接コピーしてください。';
     }
   });
 
@@ -914,8 +947,9 @@ const GROUPS = [
     .share {
       grid-area: share;
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 19rem;
-      gap: var(--space-4) var(--space-6);
+      grid-template-columns: minmax(0, 34rem);
+      justify-content: center;
+      gap: var(--space-3);
       border-top: 2px solid var(--color-frame);
       padding-top: var(--space-6);
     }
@@ -930,7 +964,6 @@ const GROUPS = [
 
     .share-head {
       display: flex;
-      grid-column: 1 / -1;
       align-items: center;
       justify-content: space-between;
       min-height: var(--tap-size);
@@ -938,7 +971,6 @@ const GROUPS = [
 
     /* 画像ができる前から場所を取り、下の欄を動かさない。 */
     .preview {
-      align-self: start;
       border: 2px solid var(--color-frame);
       aspect-ratio: 16 / 9;
     }
@@ -949,25 +981,29 @@ const GROUPS = [
       height: auto;
     }
 
-    .copies {
+    .image-buttons {
       display: flex;
-      flex-direction: column;
-      gap: var(--space-3);
+      justify-content: flex-end;
+      gap: var(--space-2);
     }
 
     .url {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-1);
-      margin-top: var(--space-3);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: var(--space-1);
     }
 
+    .url .name {
+      grid-column: 1 / -1;
+    }
+
+    /* コピーのボタンを、欄の右端に重ねる。 */
     .url input {
-      width: 100%;
+      grid-area: 2 / 1 / auto / -1;
       min-height: var(--tap-size);
       border: 2px solid var(--color-outline);
       border-radius: 0.75rem;
-      padding: 0 var(--space-3);
+      padding: 0 var(--tap-size) 0 var(--space-3);
       background-color: var(--color-surface);
       color: inherit;
       font: inherit;
@@ -987,10 +1023,6 @@ const GROUPS = [
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: var(--space-3);
-    }
-
-    .share-head button {
-      min-width: 9.125rem;
     }
 
     .stage button,
@@ -1017,7 +1049,37 @@ const GROUPS = [
       cursor: default;
     }
 
+    .share .icon {
+      width: var(--tap-size);
+      padding: 0;
+    }
+
+    /* 押せる広さは保ち、塗るところだけを、欄の枠に触れない大きさにする。 */
+    .url .icon {
+      grid-area: 2 / 2;
+      border: 0;
+      border-radius: 0.75rem;
+      padding: 0.375rem;
+      background-clip: content-box;
+      outline-offset: -0.375rem;
+    }
+
+    .share .icon[data-cubes-done] {
+      background-color: var(--color-outline);
+      color: var(--color-text-on-fill);
+    }
+
+    .icon .done,
+    .icon[data-cubes-done] .idle {
+      display: none;
+    }
+
+    .icon[data-cubes-done] .done {
+      display: inline;
+    }
+
     .history svg,
+    .share svg,
     .actions svg {
       flex: none;
       width: 1.5rem;
@@ -1095,22 +1157,12 @@ const GROUPS = [
         padding-top: var(--space-8);
       }
 
-      .actions .pair {
+      .pair {
         flex: 1 0 100%;
       }
 
-      .pair button,
-      .share-head button {
+      .pair button {
         padding: 0 var(--space-2);
-      }
-
-      /* 下に並ぶボタンと同じ幅。 */
-      .share-head button {
-        min-width: calc((100% - var(--space-3)) / 2);
-      }
-
-      .share {
-        grid-template-columns: minmax(0, 1fr);
       }
 
       .views {

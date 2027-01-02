@@ -76,7 +76,7 @@ test("マウスで置き、ホイールで縦と横に伸ばし、作った形�
   await expect(count(page)).toHaveText("黒 6・白 0・空き 58");
 
   await page.getByRole("button", { name: "URL をコピー" }).click();
-  await expect(page.locator("[data-cubes-message]")).toHaveText("URL をコピーしました");
+  await expect(page.locator("[data-cubes-cursor]")).toHaveText("URL をコピーしました");
   const url = await page.evaluate(() => navigator.clipboard.readText());
   expect(url).toMatch(/\/play\/4x4x4\/#[\w-]{17}$/);
   // アドレスバーの URL をそのまま渡しても、同じ形が開く。
@@ -175,8 +175,14 @@ test("今の形の画像と URL を見せ、コピー・保存・アプリでの
     ),
   ).toBe(page.url());
 
-  await page.getByRole("button", { name: "画像をコピー" }).click();
-  await expect(page.locator("[data-cubes-message]")).toHaveText("画像をコピーしました");
+  const copy = page.getByRole("button", { name: "画像をコピー" });
+  await copy.click();
+  await expect(page.locator("[data-cubes-cursor]")).toHaveText("画像をコピーしました");
+  // 押したボタンだけが、しばらくチェックの絵に替わり、元に戻る。
+  await expect(page.locator("[data-cubes-done]")).toHaveCount(1);
+  await expect(copy.locator(".done")).toBeVisible();
+  await expect(copy.locator(".idle")).toBeVisible();
+  await expect(copy.locator(".done")).toBeHidden();
   expect(await readImage(page, "clipboard")).toEqual(image);
 
   const download = page.waitForEvent("download");
