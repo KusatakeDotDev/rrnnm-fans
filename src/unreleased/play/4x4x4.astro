@@ -42,6 +42,14 @@ const GROUPS = [
         <svg viewBox="-4 -3.7 8 7.4" aria-hidden="true" focusable="false" data-cubes-stage></svg>
       </div>
       <button type="button" class="angle" data-cubes-look="angle">ななめから</button>
+      <div class="history">
+        <button type="button" aria-label="元に戻す" title="元に戻す（Ctrl＋Z）" data-cubes-undo>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.5 5 4 9.5 8.5 14M4 9.5h10.5a5 5 0 0 1 0 10H10" /></svg>
+        </button>
+        <button type="button" aria-label="やり直す" title="やり直す（Ctrl＋Y）" data-cubes-redo>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 5 20 9.5 15.5 14M20 9.5H9.5a5 5 0 0 0 0 10H14" /></svg>
+        </button>
+      </div>
       <p class="hint keys" id="cubes-keys">矢印キーと PageUp・PageDown でマスを選び、Enter で置く<br />Delete で消す・Shift＋矢印キーで回す<br />スペースで色を、Shift＋スペースで道具を切り替える</p>
       <p class="hint mouse">クリックで置く・右クリックで消す・ドラッグで回す<br />ホイールで縦に、Shift＋ホイールで横に伸びる<br />スペースで色を、Shift＋スペースで道具を切り替える</p>
       <p class="hint touch">タップで置く・ドラッグで回す</p>
@@ -90,9 +98,22 @@ const GROUPS = [
     </div>
 
     <div class="actions">
-      <button type="button" data-cubes-undo>元に戻す</button>
-      <button type="button" data-cubes-fill>選んだ色で全部埋める</button>
-      <button type="button" data-cubes-clear>全部消す</button>
+      <div class="whole">
+        <button type="button" aria-label="選んだ色で全部埋める" data-cubes-fill>
+          <svg class="full" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path class="top" d="M12 2.5 20.5 7.25 12 12 3.5 7.25z" />
+            <path class="left" d="M3.5 7.25 12 12v9.5L3.5 16.75z" />
+            <path class="right" d="M20.5 7.25 12 12v9.5l8.5-4.75z" />
+          </svg>
+          全部埋める
+        </button>
+        <button type="button" data-cubes-clear>
+          <svg class="empty" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 2.5 20.5 7.25v9.5L12 21.5 3.5 16.75v-9.5zM12 12 3.5 7.25M12 12l8.5-4.75M12 12v9.5" />
+          </svg>
+          全部消す
+        </button>
+      </div>
       <p class="count tabular" role="status" data-cubes-count></p>
     </div>
 
@@ -171,6 +192,7 @@ const GROUPS = [
   const message = root.querySelector<HTMLElement>('[data-cubes-message]')!;
   const count = root.querySelector<HTMLElement>('[data-cubes-count]')!;
   const undo = root.querySelector<HTMLButtonElement>('[data-cubes-undo]')!;
+  const redo = root.querySelector<HTMLButtonElement>('[data-cubes-redo]')!;
   const views = {
     top: [...root.querySelectorAll<HTMLElement>('[data-cubes-view="top"] > span')],
     side: [...root.querySelectorAll<HTMLElement>('[data-cubes-view="side"] > span')],
@@ -179,6 +201,7 @@ const GROUPS = [
 
   let board: Board = filledBoard(null);
   const past: Board[] = [];
+  const future: Board[] = [];
   let camera = ANGLE;
   /** キーボードで選んでいるマス。マウスか指で触ったら消す。 */
   let cursor: Point | null = null;
@@ -311,6 +334,7 @@ const GROUPS = [
     // 同じ文を入れ直すと、回すだけで読み上げが繰り返されるため。
     if (count.textContent !== text) count.textContent = text;
     undo.disabled = past.length === 0;
+    redo.disabled = future.length === 0;
   }
 
   function update(): void {
@@ -339,6 +363,15 @@ const GROUPS = [
   function commit(next: Board): void {
     if (next.every((cell, i) => cell === board[i])) return;
     past.push(board);
+    future.length = 0;
+    show(next);
+  }
+
+  /** 元に戻す・やり直す。今の形は、反対へ戻れるように `to` に残す。 */
+  function travel(from: Board[], to: Board[]): void {
+    const next = from.pop();
+    if (!next) return;
+    to.push(board);
     show(next);
   }
 
@@ -505,8 +538,17 @@ const GROUPS = [
       look(cubesLook === 'angle' ? ANGLE : CAMERAS[cubesLook === 'top' ? 'top' : (chosen('side') as Side)]);
     });
   }
-  undo.addEventListener('click', () => {
-    show(past.pop() ?? board);
+  undo.addEventListener('click', () => travel(past, future));
+  redo.addEventListener('click', () => travel(future, past));
+  document.addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    // ⌘＋Y は、Mac のブラウザが履歴を開くキーなので取らない。
+    const redoes = key === 'z' ? event.shiftKey : key === 'y' && event.ctrlKey;
+    if (key !== 'z' && !redoes) return;
+    event.preventDefault();
+    if (redoes) travel(future, past);
+    else travel(past, future);
   });
   root.querySelector('[data-cubes-fill]')!.addEventListener('click', () => commit(filledBoard(chosen('color') as Color)));
   root.querySelector('[data-cubes-clear]')!.addEventListener('click', () => commit(filledBoard(null)));
@@ -574,7 +616,20 @@ const GROUPS = [
       left: 0;
     }
 
-    .stage svg {
+    .history {
+      position: absolute;
+      top: 0;
+      right: 0;
+      display: flex;
+      gap: var(--space-2);
+    }
+
+    .history button {
+      width: var(--tap-size);
+      padding: 0;
+    }
+
+    .board svg {
       display: block;
       width: 100%;
       cursor: pointer;
@@ -764,9 +819,21 @@ const GROUPS = [
       gap: var(--space-3);
     }
 
-    .angle,
+    /* 幅が文字の長さで変わると、長いほうが大事に見えるので、そろえる。 */
+    .whole {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-3);
+    }
+
+    .stage button,
     .share button,
     .actions button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      white-space: nowrap;
       min-height: var(--tap-size);
       border: 2px solid var(--color-outline);
       border-radius: var(--radius-pill);
@@ -778,9 +845,59 @@ const GROUPS = [
       cursor: pointer;
     }
 
-    .actions button:disabled {
+    .history button:disabled {
       opacity: 0.45;
       cursor: default;
+    }
+
+    .history svg,
+    .actions svg {
+      flex: none;
+      width: 1.5rem;
+      height: 1.5rem;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .actions .empty {
+      stroke-width: 1.25;
+      stroke-dasharray: 1.6 2.4;
+    }
+
+    .actions .full {
+      stroke: #1a1a1f;
+      stroke-width: 1;
+    }
+
+    .full .top {
+      fill: #fff;
+    }
+
+    .full .left {
+      fill: #e6ecf6;
+    }
+
+    .full .right {
+      fill: #cdd8ea;
+    }
+
+    .cubes:has([name="color"][value="black"]:checked) .full {
+      stroke: #9a9aa8;
+    }
+
+    .cubes:has([name="color"][value="black"]:checked) .full .top {
+      fill: #43434d;
+    }
+
+    .cubes:has([name="color"][value="black"]:checked) .full .left {
+      fill: #2a2a32;
+    }
+
+    .cubes:has([name="color"][value="black"]:checked) .full .right {
+      fill: #17171c;
     }
 
     .count {
@@ -804,6 +921,19 @@ const GROUPS = [
         border-width: var(--border-sticker);
         border-radius: var(--radius-tile);
         box-shadow: var(--offset-tile) var(--offset-tile) 0 var(--color-outline);
+      }
+
+      /* 立体が小さくなり、上のボタンが立体の角に重なるため。 */
+      .stage {
+        padding-top: var(--space-8);
+      }
+
+      .whole {
+        flex: 1 0 100%;
+      }
+
+      .whole button {
+        padding: 0 var(--space-2);
       }
 
       .views {

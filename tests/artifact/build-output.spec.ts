@@ -464,6 +464,7 @@ test("ラッパーのスクリプトが探すマーカーが、コンポーネ�
           "data-cubes-message",
           "data-cubes-count",
           "data-cubes-undo",
+          "data-cubes-redo",
           "data-cubes-view",
           "data-cubes-look",
           "data-cubes-fill",

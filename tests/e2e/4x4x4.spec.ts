@@ -82,9 +82,31 @@ test("マウスで置き、ホイールで縦と横に伸ばし、作った形�
   // アドレスバーの URL をそのまま渡しても、同じ形が開く。
   expect(page.url()).toBe(url);
 
-  await page.getByRole("button", { name: "元に戻す" }).click();
+  const undo = page.getByRole("button", { name: "元に戻す" });
+  const redo = page.getByRole("button", { name: "やり直す" });
+  await expect(redo).toBeDisabled();
+  await undo.click();
   await expect(count(page)).toHaveText("黒 0・白 0・空き 64");
   expect(new URL(page.url()).hash).toBe("");
+  await expect(undo).toBeDisabled();
+  await redo.click();
+  await expect(count(page)).toHaveText("黒 6・白 0・空き 58");
+  expect(page.url()).toBe(url);
+  for (const [back, forward] of [
+    ["Control+z", "Control+y"],
+    ["Meta+z", "Meta+Shift+Z"],
+  ] as const) {
+    await page.keyboard.press(back);
+    await expect(count(page)).toHaveText("黒 0・白 0・空き 64");
+    await page.keyboard.press(forward);
+    await expect(count(page)).toHaveText("黒 6・白 0・空き 58");
+  }
+
+  // 戻したあとに別の形にしたら、前の続きにはやり直せない。
+  await undo.click();
+  await page.getByRole("button", { name: "全部埋める" }).click();
+  await expect(count(page)).toHaveText("黒 64・白 0・空き 0");
+  await expect(redo).toBeDisabled();
 
   // 同じタブに貼っても開く（読み込み直さず、hashchange で受け取る）。
   await page.goto(url);
