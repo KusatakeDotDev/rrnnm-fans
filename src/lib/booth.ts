@@ -59,8 +59,8 @@ export function boothItemImage(html: string, itemId: number): string | null {
 function headOf(html: string): string {
   const stripped = html.replace(
     /<!--(?:-?>|[\s\S]*?--!?>)|<(script|noscript)\b[\s\S]*?<\/\1\s*>/gi,
-    // Stryker disable next-line StringLiteral: コメントと script・noscript はタグの外にしか無いので、外した跡に何を置いても、読む <meta> と </head> は変わらない
-    "",
+    // 空にすると、前後の断片がつながって、無かったタグになる（`<me<!-- -->ta …>`）。
+    " ",
   );
   const end = stripped.search(/<\/head\s*>/i);
   return end === -1 ? stripped : stripped.slice(0, end);

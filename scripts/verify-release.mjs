@@ -5,14 +5,15 @@ import { assertDeployable } from "./dist-receipt.mjs";
 
 rmSync("dist.verified.json", { force: true });
 const receipt = assertDeployable();
-const html = readFileSync("dist/index.html", "utf8");
-const images = [...html.matchAll(/<img\b[^>]*>/g)]
-  .map(([tag]) => ({
-    url: /\ssrc="([^"]+)"/.exec(tag)?.[1],
-    width: Number(/\swidth="(\d+)"/.exec(tag)?.[1]),
-    height: Number(/\sheight="(\d+)"/.exec(tag)?.[1]),
-  }))
-  .filter(({ url }) => url?.startsWith("https://i.ytimg.com/vi/"));
+const imagesFrom = (file, prefix) =>
+  [...readFileSync(file, "utf8").matchAll(/<img\b[^>]*>/g)]
+    .map(([tag]) => ({
+      url: /\ssrc="([^"]+)"/.exec(tag)?.[1],
+      width: Number(/\swidth="(\d+)"/.exec(tag)?.[1]),
+      height: Number(/\sheight="(\d+)"/.exec(tag)?.[1]),
+    }))
+    .filter(({ url }) => url?.startsWith(prefix));
+const images = imagesFrom("dist/index.html", "https://i.ytimg.com/vi/");
 if (images.length !== 1) throw new Error("予定の画像が1枚ではない。配布を停止する");
 for (const { url, width, height } of images) {
   const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
@@ -25,7 +26,7 @@ for (const { url, width, height } of images) {
 // （docs/adr/0020-booth-goods-images.md「払うもの」）。テストの側は、実データのビルドではこれを見ない。
 if (
   existsSync("dist/goods/index.html") &&
-  !readFileSync("dist/goods/index.html", "utf8").includes("booth.pximg.net/")
+  imagesFrom("dist/goods/index.html", "https://booth.pximg.net/").length === 0
 ) {
   const message =
     "グッズのページに BOOTH の画像が1枚も無い。取れなかった理由は、ビルドのログの [goods] の行にある";

@@ -102,7 +102,7 @@ for (const scenario of [
       const links = grid.locator("[data-playlists-tile]");
       expect(await links.count()).toBeGreaterThan(0);
       for (const link of await links.all())
-        await expect(link).toHaveAttribute("href", /^https:\/\/www.youtube.com\//);
+        await expect(link).toHaveAttribute("href", /^https:\/\/www\.youtube\.com\//);
       if (narrow) {
         await test.step("狭い画面では先頭の6枚に畳み、「すべて見る」を押すと全部を出して7枚目にフォーカスを移す", async () => {
           const items = grid.locator("[data-playlists-list] > li");
@@ -132,7 +132,7 @@ test("共通ブラウザ検査では YouTube のホストを名前解決で遮�
   for (const url of urls) {
     const failure = page.waitForEvent("requestfailed", (request) => request.url() === url);
     await page.evaluate((target) => {
-      if (target.includes("i.ytimg.com")) {
+      if (new URL(target).hostname === "i.ytimg.com") {
         const image = new Image();
         image.src = target;
         document.body.append(image);

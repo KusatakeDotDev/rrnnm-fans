@@ -347,7 +347,7 @@ test("X の埋め込みのスクリプトは許したページだけが読み、
     .filter(({ rel }) => rel.endsWith(".html"))
     .filter(({ path: file, text }) =>
       twttrMisuse(toRoute(file)).test(
-        text.replace(/<style\b[\s\S]*?<\/style\s*>/gi, "").replace(/<!--[\s\S]*?-->/g, ""),
+        text.replace(/<style\b[\s\S]*?<\/style\s*>/gi, " ").replace(/<!--[\s\S]*?-->/g, " "),
       ),
     )
     .map(({ rel }) => rel);
@@ -477,14 +477,14 @@ test("ラッパーのスクリプトが探すマーカーが、コンポーネ�
     "data-cubes-url",
     "data-cubes-copy-url",
   ];
-  const scriptTag = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  const scriptTag = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
   const pages = builtPages().map(({ file }) => {
     const html = readFileSync(file, "utf8");
     const scripts = [...html.matchAll(scriptTag)].map(([, attrs, body]) => {
       const src = /\ssrc="(\/[^"]+)"/.exec(attrs)?.[1];
       return stringLiterals(src ? readFileSync(path.join(DIST, src), "utf8") : body);
     });
-    return { markup: html.replace(scriptTag, ""), scripts };
+    return { markup: html.replace(scriptTag, " "), scripts };
   });
 
   // スクリプトの側は、文字列リテラルの中に属性セレクタ（`[data-…]`・`[data-…=…]` など）として書いてあることを見る。
@@ -579,8 +579,8 @@ const ATTR = /\s+([^\s"'>/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?/g;
 /** HTML の属性として読む部分だけを残す（`<template>`・`<script>`・`<style>` の中とコメントを外す）。 */
 const markupOf = (file: string) =>
   readFileSync(file, "utf8")
-    .replace(/<(template|script|style)\b[\s\S]*?<\/\1\s*>/gi, "")
-    .replace(/<!--[\s\S]*?-->/g, "");
+    .replace(/<(template|script|style)\b[\s\S]*?<\/\1\s*>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ");
 
 test("ページに slot 属性が無い", () => {
   const pages = builtPages();
@@ -651,7 +651,7 @@ test("畑のラッパーの出力: 敷くスクリプトが root の最初の子
   // 保存先の名前はスクリプトと同じところから読む（名前を変えても、検査だけが落ちることは無い）。
   const snapshotRead = `sessionStorage.getItem('${SNAPSHOT_IMAGE_ITEM}')`;
   const snapshotNotFirst = fields
-    .filter(({ after }) => !/^<script>([^<]*)/.exec(after)?.[1]?.includes(snapshotRead))
+    .filter(({ after }) => !/^<script>([^<]*)/i.exec(after)?.[1]?.includes(snapshotRead))
     .map(({ route, after }) => `${route}: ${after.slice(0, 80)}`);
   expect(snapshotNotFirst, "敷くスクリプトが section の最初の子に無い").toEqual([]);
 

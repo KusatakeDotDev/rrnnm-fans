@@ -115,6 +115,15 @@ describe("docs/adr/0020 — og:image を読む", () => {
     ).toBe(IMAGE);
   });
 
+  it.each([
+    ["コメント", "<!-- x -->"],
+    ["script", "<script></script>"],
+  ])("%sを外した跡で前後がつながってできる meta は読まない", (_, between) => {
+    expect(
+      boothItemImage(page(`<me${between}ta property="og:image" content="${IMAGE}">`), ID),
+    ).toBeNull();
+  });
+
   it("og:image の前に、ほかの meta があっても飛ばして読む", () => {
     expect(
       boothItemImage(`<meta charset="utf-8"><meta property="og:image" content="${IMAGE}">`, ID),

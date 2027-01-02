@@ -36,7 +36,9 @@ const files = dirs.flatMap((dir) =>
 /** `.astro` の、フロントマター（`---` の間）より後ろにある `<script>` の中身。フロントマターの注記の `<script>` を拾わない。 */
 const scriptsOf = (astro: string): string[] => {
   const template = astro.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
-  return [...template.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(([, body]) => body);
+  return [...template.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map(
+    ([, body]) => body,
+  );
 };
 
 /** `.tsx` の中で、マーカーの名前を書ける所（JSX の属性名と、文字列・テンプレートリテラルの中身）。コメントと JSX の文は数えない。 */
