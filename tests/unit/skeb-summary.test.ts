@@ -670,6 +670,16 @@ describe("作品のページの HTML から説明文を読む", () => {
     expect(readDescription(`<style>${bad}</style >${page}`)).toBe(source);
   });
 
+  it("コメントや script を外した跡で、前後がつながってできる meta は読まない", () => {
+    for (const between of ["<!-- x -->", "<script></script>"]) {
+      expect(
+        readDescription(
+          `<me${between}ta property="og:description" content="joined"><meta property="og:description" content="${source}">`,
+        ),
+      ).toBe(source);
+    }
+  });
+
   it("body の無いページでも、</head> より後ろの meta は読まない", () => {
     for (const end of ["</head>", "</head >"]) {
       expect(

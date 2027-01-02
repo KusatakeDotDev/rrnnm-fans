@@ -96,17 +96,10 @@ function decode(value: string): string {
 
 export function readDescription(html: string): string {
   const descriptions: string[] = [];
+  // 外した跡を空にすると、前後の断片がつながって、無かったタグになる（`<me<!-- -->ta …>`）。
   const stripped = html
-    .replace(
-      /<!--[\s\S]*?-->/g,
-      // Stryker disable next-line StringLiteral: コメントと script・style はタグの外にしか無いので、外した跡に何を置いても、読む <meta> と </head> は変わらない
-      "",
-    )
-    .replace(
-      /<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,
-      // Stryker disable next-line StringLiteral: コメントと script・style はタグの外にしか無いので、外した跡に何を置いても、読む <meta> と </head> は変わらない
-      "",
-    );
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ");
   const head = stripped.split(/<body\b|<\/head\s*>/i)[0];
   for (const match of head.matchAll(/<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)) {
     const attributes: Record<string, string> = {};
