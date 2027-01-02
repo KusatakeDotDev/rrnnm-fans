@@ -40,6 +40,46 @@ const GROUPS = [
   { name: 'height', legend: '縦の数', options: LENGTHS, initial: '1' },
   { name: 'width', legend: '横の数', options: LENGTHS, initial: '1' },
 ];
+/** マウスの絵。押すところを塗る。矢印を外に足すものは、そのぶん幅を広げる。 */
+const MOUSE: Record<string, { width: number; fill: string; arrows?: string }> = {
+  クリック: { width: 16, fill: 'M8 2.5a6 6 0 0 0-6 6V10h6z' },
+  右クリック: { width: 16, fill: 'M8 2.5a6 6 0 0 1 6 6V10H8z' },
+  ドラッグ: { width: 34, fill: 'M8 2.5a6 6 0 0 0-6 6V10h6z', arrows: 'M-3.5 8.5-7 12l3.5 3.5M19.5 8.5 23 12l-3.5 3.5' },
+  ホイール: { width: 27, fill: 'M6.5 5.5h3v5h-3z', arrows: 'M18 8l3-3.5L24 8M18 16l3 3.5 3-3.5' },
+};
+type Hint = { keys: string[]; label?: string; either?: boolean };
+/** 操作の案内。`label` が無いものは、選んでいるツールの名前を出す。 */
+const HINTS: { device: string; rows: Hint[][] }[] = [
+  {
+    device: 'mouse',
+    rows: [
+      [{ keys: ['クリック'] }, { keys: ['右クリック'], label: '消す' }, { keys: ['ドラッグ'], label: '回す' }],
+      [
+        { keys: ['ホイール'], label: '縦の数' },
+        { keys: ['Shift', 'ホイール'], label: '横の数' },
+        { keys: ['Space'], label: '色' },
+        { keys: ['Shift', 'Space'], label: 'ツール' },
+      ],
+    ],
+  },
+  { device: 'touch', rows: [[{ keys: ['タップ'] }, { keys: ['ドラッグ'], label: '回す' }]] },
+  {
+    device: 'keys',
+    rows: [
+      [
+        { keys: ['矢印'], label: '選ぶ' },
+        { keys: ['PageUp', 'PageDown'], label: '上下', either: true },
+        { keys: ['Enter'] },
+        { keys: ['Delete'], label: '消す' },
+      ],
+      [
+        { keys: ['Shift', '矢印'], label: '回す' },
+        { keys: ['Space'], label: '色' },
+        { keys: ['Shift', 'Space'], label: 'ツール' },
+      ],
+    ],
+  },
+];
 ---
 
 <Base title="言い訳キューブ" description="4×4×4 のマスに白と黒のキューブを置いて、好きな立体を組み立てられます。作った形は URL で共有できます。">
@@ -61,9 +101,42 @@ const GROUPS = [
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 5 20 9.5 15.5 14M20 9.5H9.5a5 5 0 0 0 0 10H14" /></svg>
         </button>
       </div>
-      <p class="hint keys" id="cubes-keys">矢印キーと PageUp・PageDown でマスを選び、Enter で置く<br />Delete で消す・Shift＋矢印キーで回す<br />スペースで色を、Shift＋スペースでツールを切り替える</p>
-      <p class="hint mouse">クリックで置く・右クリックで消す・ドラッグで回す<br />ホイールで縦に、Shift＋ホイールで横に伸びる<br />スペースで色を、Shift＋スペースでツールを切り替える</p>
-      <p class="hint touch">タップで置く・ドラッグで回す</p>
+      {
+        HINTS.map(({ device, rows }) => (
+          <div class:list={['hint', device]} id={`cubes-${device}`}>
+            {rows.map((row) => (
+              <ul role="list">
+                {row.map(({ keys, label, either }) => (
+                  <li>
+                    {keys.map((key, i) => {
+                      const mouse = device === 'mouse' && MOUSE[key];
+                      return (
+                        <>
+                          {i > 0 && !either && <span>＋</span>}
+                          {mouse ? (
+                            <span title={key}>
+                              <svg viewBox={`${8 - (key === 'ドラッグ' ? mouse.width / 2 : 8)} 0 ${mouse.width} 24`} width={mouse.width} height="24" aria-hidden="true" focusable="false">
+                                <path class="pressed" d={mouse.fill} />
+                                <path d="M8 2.5a6 6 0 0 1 6 6v7a6 6 0 0 1-12 0v-7a6 6 0 0 1 6-6z" />
+                                {key !== 'ホイール' && <path d="M2 10h12M8 2.5V10" />}
+                                {mouse.arrows && <path d={mouse.arrows} />}
+                              </svg>
+                              <span class="sr-only">{key}</span>
+                            </span>
+                          ) : (
+                            <kbd>{key}</kbd>
+                          )}
+                        </>
+                      );
+                    })}
+                    {label ? <b>{label}</b> : <b data-cubes-act>{TOOLS[0]!.label}</b>}
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        ))
+      }
     </div>
 
     <div class="views">
@@ -248,6 +321,7 @@ const GROUPS = [
   const cursorStatus = root.querySelector<HTMLElement>('[data-cubes-cursor]')!;
   const message = root.querySelector<HTMLElement>('[data-cubes-message]')!;
   const count = root.querySelector<HTMLElement>('[data-cubes-count]')!;
+  const acts = root.querySelectorAll<HTMLElement>('[data-cubes-act]');
   const shareDialog = document.querySelector<HTMLDialogElement>('[data-cubes-share-dialog]')!;
   const preview = shareDialog.querySelector<HTMLImageElement>('[data-cubes-preview]')!;
   const urlField = shareDialog.querySelector<HTMLInputElement>('[data-cubes-url]')!;
@@ -393,6 +467,8 @@ const GROUPS = [
     const text = `黒 ${black}・白 ${white}・空き ${board.length - black - white}`;
     // 同じ文を入れ直すと、回すだけで読み上げが繰り返されるため。
     if (count.textContent !== text) count.textContent = text;
+    const tool = root.querySelector<HTMLInputElement>('input[name="tool"]:checked')!.labels![0]!.textContent.trim();
+    for (const act of acts) act.textContent = tool;
     undo.disabled = past.length === 0;
     redo.disabled = future.length === 0;
   }
@@ -792,9 +868,59 @@ const GROUPS = [
     }
 
     .hint {
-      margin: 0;
+      margin-top: var(--space-2);
       font-size: var(--text-small);
-      text-align: center;
+    }
+
+    .hint ul {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--space-1) var(--space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .hint ul + ul {
+      margin-top: var(--space-2);
+    }
+
+    .hint li {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+      white-space: nowrap;
+    }
+
+    .hint li > span {
+      display: flex;
+    }
+
+    .hint b {
+      margin-left: 2px;
+    }
+
+    .hint kbd {
+      border: 1.5px solid var(--color-outline);
+      border-radius: 0.375rem;
+      padding: 0 0.375rem;
+      font: inherit;
+      font-size: 0.8125rem;
+      line-height: 1.5rem;
+    }
+
+    .hint svg {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .hint .pressed {
+      fill: currentColor;
+      stroke: none;
     }
 
     .hint.touch,

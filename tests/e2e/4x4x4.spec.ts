@@ -237,6 +237,9 @@ test("立体にマウスを乗せているあいだ、スペースで色が、Sh
   await expect(count(page)).toHaveText("黒 64・白 0・空き 0");
   await page.keyboard.press("Shift+Space");
   await expect(choice("ツール", "塗る")).toBeChecked();
+  // 案内のクリックの説明は、選んでいるツールに合わせて替わる。
+  const click = page.getByRole("listitem").filter({ hasText: /^\s*クリック/ });
+  await expect(click).toHaveText(/塗る$/);
   await board.click();
   await expect(count(page)).toHaveText("黒 63・白 1・空き 0");
   await page.keyboard.press("Shift+Space");
@@ -245,7 +248,8 @@ test("立体にマウスを乗せているあいだ、スペースで色が、Sh
   await expect(count(page)).toHaveText("黒 63・白 0・空き 1");
   await page.keyboard.press("Shift+Space");
   await expect(choice("ツール", "置く")).toBeChecked();
-  await expect(page.getByText("クリックで置く"), "案内がキーボード用に替わった").toBeVisible();
+  await expect(click, "案内がキーボード用に替わった").toBeVisible();
+  await expect(click).toHaveText(/置く$/);
   await page.keyboard.press("Space");
   await expect(choice("色", "黒")).toBeChecked();
   expect(await page.evaluate(() => scrollY), "スペースで、ページが動いた").toBe(scrolled);
