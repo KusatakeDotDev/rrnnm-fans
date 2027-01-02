@@ -1,5 +1,5 @@
 /**
- * SNS に貼られたときの画像（OGP の og:image）。サイト全体で1枚。
+ * SNS に貼られたときの画像（OGP の og:image）。ミニゲームのページ（scripts/generate-play-og.mjs）のほかは、この1枚。
  * 読むのは Base.astro（og:image のタグ）と scripts/generate-og-image.mjs（この名前で書き出す）。
  *
  * **ファイル名の日付は、その絵を作った日**（PR rurino-nemo-fansite#147）。SNS は画像を URL ごとにキャッシュするので、同じ名前のまま
