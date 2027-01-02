@@ -35,7 +35,7 @@ const SAVE = 'M12 4v11M7.5 10.5 12 15l4.5-4.5M4 16v4h16v-4';
 const CHECK = 'M5 12.5l5 5L19.5 7';
 const LENGTHS = ['1', '2', '3', '4'].map((value) => ({ value, label: value }));
 const GROUPS = [
-  { name: 'tool', legend: '道具', options: TOOLS, initial: 'place' },
+  { name: 'tool', legend: 'ツール', options: TOOLS, initial: 'place' },
   { name: 'color', legend: '色', options: COLORS, initial: 'black' },
   { name: 'height', legend: '縦の数', options: LENGTHS, initial: '1' },
   { name: 'width', legend: '横の数', options: LENGTHS, initial: '1' },
@@ -61,8 +61,8 @@ const GROUPS = [
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.5 5 20 9.5 15.5 14M20 9.5H9.5a5 5 0 0 0 0 10H14" /></svg>
         </button>
       </div>
-      <p class="hint keys" id="cubes-keys">矢印キーと PageUp・PageDown でマスを選び、Enter で置く<br />Delete で消す・Shift＋矢印キーで回す<br />スペースで色を、Shift＋スペースで道具を切り替える</p>
-      <p class="hint mouse">クリックで置く・右クリックで消す・ドラッグで回す<br />ホイールで縦に、Shift＋ホイールで横に伸びる<br />スペースで色を、Shift＋スペースで道具を切り替える</p>
+      <p class="hint keys" id="cubes-keys">矢印キーと PageUp・PageDown でマスを選び、Enter で置く<br />Delete で消す・Shift＋矢印キーで回す<br />スペースで色を、Shift＋スペースでツールを切り替える</p>
+      <p class="hint mouse">クリックで置く・右クリックで消す・ドラッグで回す<br />ホイールで縦に、Shift＋ホイールで横に伸びる<br />スペースで色を、Shift＋スペースでツールを切り替える</p>
       <p class="hint touch">タップで置く・ドラッグで回す</p>
     </div>
 
@@ -1242,7 +1242,7 @@ const GROUPS = [
         min-width: 0;
       }
 
-      /* 360px の幅で、道具と色を1行に収める。 */
+      /* 360px の幅で、ツールと色を1行に収める。 */
       .tools {
         column-gap: var(--space-4);
       }

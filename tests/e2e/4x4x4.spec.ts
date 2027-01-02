@@ -217,11 +217,11 @@ test("今の形の画像と URL を見せ、コピー・保存・アプリでの
   await expect(dialog).toBeHidden();
 });
 
-test("立体にマウスを乗せているあいだ、スペースで色が、Shift＋スペースで道具が替わる", async ({
+test("立体にマウスを乗せているあいだ、スペースで色が、Shift＋スペースでツールが替わる", async ({
   page,
 }) => {
   await page.goto(ROUTE);
-  const choice = (name: "道具" | "色", option: string) =>
+  const choice = (name: "ツール" | "色", option: string) =>
     page.getByRole("group", { name, exact: true }).getByRole("radio", { name: option });
   const board = page.getByRole("application", { name: "組み立てている立体" });
 
@@ -236,15 +236,15 @@ test("立体にマウスを乗せているあいだ、スペースで色が、Sh
   await expect(choice("色", "白")).toBeChecked();
   await expect(count(page)).toHaveText("黒 64・白 0・空き 0");
   await page.keyboard.press("Shift+Space");
-  await expect(choice("道具", "塗る")).toBeChecked();
+  await expect(choice("ツール", "塗る")).toBeChecked();
   await board.click();
   await expect(count(page)).toHaveText("黒 63・白 1・空き 0");
   await page.keyboard.press("Shift+Space");
-  await expect(choice("道具", "消す")).toBeChecked();
+  await expect(choice("ツール", "消す")).toBeChecked();
   await board.click();
   await expect(count(page)).toHaveText("黒 63・白 0・空き 1");
   await page.keyboard.press("Shift+Space");
-  await expect(choice("道具", "置く")).toBeChecked();
+  await expect(choice("ツール", "置く")).toBeChecked();
   await expect(page.getByText("クリックで置く"), "案内がキーボード用に替わった").toBeVisible();
   await page.keyboard.press("Space");
   await expect(choice("色", "黒")).toBeChecked();
