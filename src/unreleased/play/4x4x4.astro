@@ -98,7 +98,7 @@ const GROUPS = [
     </div>
 
     <div class="actions">
-      <div class="whole">
+      <div class="pair">
         <button type="button" aria-label="選んだ色で全部埋める" data-cubes-fill>
           <svg class="full" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path class="top" d="M12 2.5 20.5 7.25 12 12 3.5 7.25z" />
@@ -117,19 +117,28 @@ const GROUPS = [
       <p class="count tabular" role="status" data-cubes-count></p>
     </div>
 
-    <div class="share">
-      {/* 画像を渡せる共有の画面がある端末では、スクリプトが下の3つと入れ替える。 */}
-      <button type="button" data-cubes-share hidden>この形を共有</button>
-      <div role="group" aria-labelledby="cubes-share" data-cubes-links>
+    <div class="share" role="group" aria-labelledby="cubes-share">
+      <div class="share-head">
         <p class="name" id="cubes-share">この形を共有</p>
-        <div class="links">
-          <button type="button" aria-describedby="cubes-post" data-cubes-post>X にポスト</button>
-          <button type="button" data-cubes-save>画像を保存</button>
-          <button type="button" data-cubes-copy>URL をコピー</button>
-        </div>
-        <p class="note" id="cubes-post">「X にポスト」を押すと、画像をコピーして X を開きます。投稿の画面に貼り付けてください。</p>
+        <button type="button" data-cubes-share hidden>アプリで共有</button>
       </div>
-      <p role="status" data-cubes-message></p>
+      <div class="preview">
+        <img width="1200" height="675" alt="今の形を、ななめ・上から・横からの3つの向きで並べた画像" data-cubes-preview hidden />
+      </div>
+      <div class="copies">
+        <div class="pair">
+          <button type="button" data-cubes-copy-image>画像をコピー</button>
+          <button type="button" data-cubes-save>画像を保存</button>
+        </div>
+        <label class="url">
+          <span class="name">URL</span>
+          <input type="text" readonly data-cubes-url />
+        </label>
+        <div class="pair">
+          <button type="button" data-cubes-copy-url>URL をコピー</button>
+        </div>
+        <p role="status" data-cubes-message></p>
+      </div>
     </div>
     <p class="sr-only" role="status" data-cubes-cursor></p>
   </form>
@@ -183,6 +192,10 @@ const GROUPS = [
   const DRAG_SLOP = 6;
   /** 上から・横からへカメラを回す時間（ミリ秒）。 */
   const FLY = 320;
+  /** 形が変わってから、共有の画像を描き直すまでの間（ミリ秒）。続けて置いているあいだは描かない。 */
+  const PREVIEW_DELAY = 200;
+  const IMAGE_NAME = '4x4x4.png';
+  const TITLE = '言い訳キューブ';
   /** Shift＋矢印キーの1回で回る角度（ラジアン）。 */
   const KEY_TURN = Math.PI / 12;
   const ANGLE: Camera = { yaw: Math.PI / 7, pitch: Math.PI / 6 };
@@ -202,6 +215,8 @@ const GROUPS = [
   const cursorStatus = root.querySelector<HTMLElement>('[data-cubes-cursor]')!;
   const message = root.querySelector<HTMLElement>('[data-cubes-message]')!;
   const count = root.querySelector<HTMLElement>('[data-cubes-count]')!;
+  const preview = root.querySelector<HTMLImageElement>('[data-cubes-preview]')!;
+  const urlField = root.querySelector<HTMLInputElement>('[data-cubes-url]')!;
   const undo = root.querySelector<HTMLButtonElement>('[data-cubes-undo]')!;
   const redo = root.querySelector<HTMLButtonElement>('[data-cubes-redo]')!;
   const views = {
@@ -224,6 +239,11 @@ const GROUPS = [
   let flight = 0;
   let frame = 0;
   const wheel = { height: 0, width: 0 };
+  /** 今の形の画像。形か、横から見る向きが変わったら描き直す。 */
+  let image: Promise<Blob> | null = null;
+  let previewed: Promise<Blob> | null = null;
+  let previewTimer = 0;
+  let previewNear = false;
 
   const chosen = (name: string) => new FormData(root).get(name) as string;
   const choose = (name: string, value: string) => {
@@ -363,12 +383,43 @@ const GROUPS = [
     board = next;
     message.textContent = '';
     update();
+    refreshShare();
     try {
       // 再読み込みで消えないようにし、アドレスバーの URL をそのまま渡しても同じ形が開くようにする。
       history.replaceState(history.state, '', shareUrl());
     } catch {
       // Safari は短い間に何度も書き換えると拒む。共有のボタンは、アドレスバーではなく今の形から URL を作る。
     }
+  }
+
+  function shareImage(): Promise<Blob> {
+    const side = root.querySelector<HTMLInputElement>('input[name="side"]:checked')!;
+    return (image ??= drawShareImage(root, {
+      board,
+      camera: ANGLE,
+      side: side.value as Side,
+      sideLabel: side.labels![0]!.textContent.trim(),
+      arrow: arrow(side.value as Side),
+    }));
+  }
+
+  async function showPreview(): Promise<void> {
+    const drawing = shareImage();
+    if (drawing === previewed) return;
+    const blob = await drawing;
+    // 描いているあいだに形が変わったら、次の画像に任せる。
+    if (drawing !== image) return;
+    previewed = drawing;
+    URL.revokeObjectURL(preview.src);
+    preview.src = URL.createObjectURL(blob);
+    preview.hidden = false;
+  }
+
+  function refreshShare(): void {
+    image = null;
+    urlField.value = shareUrl();
+    clearTimeout(previewTimer);
+    if (previewNear) previewTimer = window.setTimeout(showPreview, PREVIEW_DELAY);
   }
 
   function commit(next: Board): void {
@@ -503,7 +554,7 @@ const GROUPS = [
     if (event.code !== 'Space' || event.ctrlKey || event.metaKey || event.altKey) return;
     // 立体を触っていないときは、ページのスクロールや、選んだボタンを押すキーのままにする。
     const focused = document.activeElement;
-    if (focused !== keyboard && (!pointer || focused?.matches('a, button, input'))) return;
+    if (focused !== keyboard && (!pointer || focused?.matches('a, button, input:not([readonly])'))) return;
     event.preventDefault();
     if (!event.repeat) chooseNext(event.shiftKey ? 'tool' : 'color');
   });
@@ -541,7 +592,10 @@ const GROUPS = [
     update();
   });
 
-  root.addEventListener('change', update);
+  root.addEventListener('change', (event) => {
+    update();
+    if ((event.target as HTMLInputElement).name === 'side') refreshShare();
+  });
   root.addEventListener('submit', (event) => event.preventDefault());
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-cubes-look]')) {
     button.addEventListener('click', () => {
@@ -564,49 +618,23 @@ const GROUPS = [
   root.querySelector('[data-cubes-fill]')!.addEventListener('click', () => commit(filledBoard(chosen('color') as Color)));
   root.querySelector('[data-cubes-clear]')!.addEventListener('click', () => commit(filledBoard(null)));
 
-  const shareImage = (): Promise<Blob> => {
-    const side = root.querySelector<HTMLInputElement>('input[name="side"]:checked')!;
-    return drawShareImage(root, {
-      board,
-      camera: ANGLE,
-      side: side.value as Side,
-      sideLabel: side.labels![0]!.textContent.trim(),
-      arrow: arrow(side.value as Side),
-    });
-  };
-  const IMAGE_NAME = '4x4x4.png';
-  const TITLE = '言い訳キューブ';
+  // 画面の外にあるあいだは描かず、置く操作を重くしない。
+  new IntersectionObserver(
+    ([entry]) => {
+      previewNear = entry!.isIntersecting;
+      if (previewNear) void showPreview();
+    },
+    { rootMargin: '200px' },
+  ).observe(preview.parentElement!);
 
-  const shareButton = root.querySelector<HTMLButtonElement>('[data-cubes-share]')!;
-  // パソコンの共有の画面は手数が増えるため、指で使う端末でだけ使う。
-  shareButton.hidden = !(
-    matchMedia('(hover: none)').matches && navigator.canShare?.({ files: [new File([], IMAGE_NAME, { type: 'image/png' })] })
-  );
-  root.querySelector<HTMLElement>('[data-cubes-links]')!.hidden = !shareButton.hidden;
-  shareButton.addEventListener('click', async () => {
-    message.textContent = '';
+  root.querySelector('[data-cubes-copy-image]')!.addEventListener('click', async () => {
     try {
-      const image = new File([await shareImage()], IMAGE_NAME, { type: 'image/png' });
-      // 受け取るアプリが `url` を使うとは限らないので、文に入れる。
-      await navigator.share({ files: [image], text: `${TITLE}\n${shareUrl()}` });
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-      message.textContent = '共有できませんでした。アドレスバーの URL を使ってください。';
-    }
-  });
-
-  root.querySelector('[data-cubes-post]')!.addEventListener('click', async () => {
-    message.textContent = '';
-    try {
-      // X の投稿の画面を開く URL には画像を付けられないので、貼り付けてもらう。画像ができるのを待ってから呼ぶと、Safari が拒む。
+      // 画像ができるのを待ってから呼ぶと、Safari が拒む。
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': shareImage() })]);
+      message.textContent = '画像をコピーしました';
     } catch {
-      message.textContent = '画像をコピーできませんでした。「画像を保存」を使ってください。';
-      return;
+      message.textContent = '画像をコピーできませんでした。プレビューの画像から直接コピーするか、保存してください。';
     }
-    const post = window.open(`https://x.com/intent/tweet?${new URLSearchParams({ text: TITLE, url: shareUrl() })}`, '_blank');
-    if (post) post.opener = null;
-    else message.textContent = '画像をコピーしました。X を開けなかったので、ポップアップを許してもう一度押してください。';
   });
 
   root.querySelector('[data-cubes-save]')!.addEventListener('click', async () => {
@@ -618,18 +646,35 @@ const GROUPS = [
     URL.revokeObjectURL(link.href);
   });
 
-  root.querySelector('[data-cubes-copy]')!.addEventListener('click', async () => {
+  urlField.addEventListener('click', () => urlField.select());
+  root.querySelector('[data-cubes-copy-url]')!.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(shareUrl());
       message.textContent = 'URL をコピーしました';
     } catch {
-      message.textContent = 'コピーできませんでした。アドレスバーの URL を使ってください。';
+      message.textContent = 'URL をコピーできませんでした。上の欄から直接コピーしてください。';
+    }
+  });
+
+  const shareButton = root.querySelector<HTMLButtonElement>('[data-cubes-share]')!;
+  const sharesImage = navigator.canShare?.({ files: [new File([], IMAGE_NAME, { type: 'image/png' })] }) ?? false;
+  shareButton.hidden = !('share' in navigator);
+  shareButton.addEventListener('click', async () => {
+    message.textContent = '';
+    try {
+      const files = sharesImage ? [new File([await shareImage()], IMAGE_NAME, { type: 'image/png' })] : undefined;
+      // 受け取るアプリが `url` を使うとは限らないので、文に入れる。
+      await navigator.share({ files, text: `${TITLE}\n${shareUrl()}` });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      message.textContent = '共有できませんでした。画像か URL をコピーして使ってください。';
     }
   });
 
   // 同じタブで、別の形の URL を開いたとき。
   window.addEventListener('hashchange', openShared);
   openShared();
+  refreshShare();
   draw();
 </script>
 
@@ -868,10 +913,9 @@ const GROUPS = [
 
     .share {
       grid-area: share;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-3);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 19rem;
+      gap: var(--space-4) var(--space-6);
       border-top: 2px solid var(--color-frame);
       padding-top: var(--space-6);
     }
@@ -884,17 +928,50 @@ const GROUPS = [
       display: none;
     }
 
-    .share .note {
-      margin-top: var(--space-2);
-      font-size: var(--text-small);
+    .share-head {
+      display: flex;
+      grid-column: 1 / -1;
+      align-items: center;
+      justify-content: space-between;
+      min-height: var(--tap-size);
     }
 
-    .links {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
+    /* 画像ができる前から場所を取り、下の欄を動かさない。 */
+    .preview {
+      align-self: start;
+      border: 2px solid var(--color-frame);
+      aspect-ratio: 16 / 9;
+    }
+
+    .preview img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .copies {
+      display: flex;
+      flex-direction: column;
       gap: var(--space-3);
-      margin-top: var(--space-2);
-      width: fit-content;
+    }
+
+    .url {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      margin-top: var(--space-3);
+    }
+
+    .url input {
+      width: 100%;
+      min-height: var(--tap-size);
+      border: 2px solid var(--color-outline);
+      border-radius: 0.75rem;
+      padding: 0 var(--space-3);
+      background-color: var(--color-surface);
+      color: inherit;
+      font: inherit;
+      text-overflow: ellipsis;
     }
 
     .actions {
@@ -906,10 +983,14 @@ const GROUPS = [
     }
 
     /* 幅が文字の長さで変わると、長いほうが大事に見えるので、そろえる。 */
-    .whole {
+    .pair {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: var(--space-3);
+    }
+
+    .share-head button {
+      min-width: 9.125rem;
     }
 
     .stage button,
@@ -1014,16 +1095,22 @@ const GROUPS = [
         padding-top: var(--space-8);
       }
 
-      .whole {
+      .actions .pair {
         flex: 1 0 100%;
       }
 
-      .whole button {
+      .pair button,
+      .share-head button {
         padding: 0 var(--space-2);
       }
 
-      .links {
-        grid-template-columns: 1fr;
+      /* 下に並ぶボタンと同じ幅。 */
+      .share-head button {
+        min-width: calc((100% - var(--space-3)) / 2);
+      }
+
+      .share {
+        grid-template-columns: minmax(0, 1fr);
       }
 
       .views {

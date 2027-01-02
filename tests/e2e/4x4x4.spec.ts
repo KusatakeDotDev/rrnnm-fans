@@ -117,12 +117,15 @@ test("マウスで置き、ホイールで縦と横に伸ばし、作った形�
 });
 
 /** PNG の大きさと、黒いキューブの色の画素の数。 */
-const readImage = (page: Page, source: "clipboard" | "shared") =>
+const readImage = (page: Page, source: "preview" | "clipboard" | "shared") =>
   page.evaluate(async (from) => {
-    const image =
-      from === "clipboard"
-        ? await (await navigator.clipboard.read())[0]!.getType("image/png")
-        : (window as unknown as { shared: ShareData }).shared.files![0]!;
+    const sources = {
+      preview: async () =>
+        (await fetch(document.querySelector<HTMLImageElement>("[data-cubes-preview]")!.src)).blob(),
+      clipboard: async () => (await navigator.clipboard.read())[0]!.getType("image/png"),
+      shared: async () => (window as unknown as { shared: ShareData }).shared.files![0]!,
+    };
+    const image = await sources[from]();
     const bitmap = await createImageBitmap(image);
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
     canvas.drawImage(bitmap, 0, 0);
@@ -134,53 +137,58 @@ const readImage = (page: Page, source: "clipboard" | "shared") =>
     return { type: image.type, width: bitmap.width, height: bitmap.height, black };
   }, source);
 
-test("3つの向きを収めた画像を、コピーして X を開くか、保存できる", async ({ page, context }) => {
+test("今の形の画像と URL を見せ、コピー・保存・アプリでの共有ができる", async ({
+  page,
+  context,
+}) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.addInitScript(() => {
+    navigator.canShare = () => true;
+    navigator.share = async (data) => void Object.assign(window, { shared: data });
+  });
   await page.goto(ROUTE);
+  const preview = page.getByRole("img", { name: "今の形を" });
+  const url = page.getByRole("textbox", { name: "URL" });
+  // プレビューは、共有の欄が画面に近づいてから描く。
+  const share = page.getByRole("group", { name: "この形を共有" });
+  await share.scrollIntoViewIfNeeded();
+  await expect(preview).toBeVisible();
+  await expect(url).toHaveValue(page.url());
+
+  // 上からと横からの図（216px 四方が2つ）が、境目の線を除いて黒い。
+  const full = 216 * 216 * 2 * 0.8;
+  await expect.poll(async () => (await readImage(page, "preview")).black).toBeLessThan(full);
   await page.getByRole("button", { name: "全部埋める" }).click();
   await expect(count(page)).toHaveText("黒 64・白 0・空き 0");
-
-  const opened = context.waitForEvent("request", (request) =>
-    request.url().startsWith("https://x.com/"),
-  );
-  await page.getByRole("button", { name: "X にポスト" }).click();
-  const post = new URL((await opened).url());
-  expect(post.searchParams.get("text")).toBe("言い訳キューブ");
-  expect(post.searchParams.get("url")).toBe(page.url());
-  await page.bringToFront();
-  const image = await readImage(page, "clipboard");
+  await share.scrollIntoViewIfNeeded();
+  await expect.poll(async () => (await readImage(page, "preview")).black).toBeGreaterThan(full);
+  const image = await readImage(page, "preview");
   expect(image).toMatchObject({ type: "image/png", width: 1200, height: 675 });
-  // 上からと横からの図（216px 四方が2つ）が、境目の線を除いて黒い。
-  expect(image.black).toBeGreaterThan(216 * 216 * 2 * 0.8);
+
+  await expect(url).toHaveValue(/#[\w-]{17}$/);
+  await expect(url).toHaveValue(page.url());
+  // 手でコピーしやすいよう、クリックで全部を選ぶ。
+  await url.click();
+  expect(
+    await url.evaluate((field: HTMLInputElement) =>
+      field.value.slice(field.selectionStart!, field.selectionEnd!),
+    ),
+  ).toBe(page.url());
+
+  await page.getByRole("button", { name: "画像をコピー" }).click();
+  await expect(page.locator("[data-cubes-message]")).toHaveText("画像をコピーしました");
+  expect(await readImage(page, "clipboard")).toEqual(image);
 
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "画像を保存" }).click();
   expect((await download).suggestedFilename()).toBe("4x4x4.png");
-});
 
-test.describe("指で使う端末", () => {
-  test.use({ hasTouch: true, isMobile: true });
-
-  test("共有の画面に、画像と URL を渡す", async ({ page }) => {
-    await page.addInitScript(() => {
-      navigator.canShare = () => true;
-      navigator.share = async (data) => void Object.assign(window, { shared: data });
-    });
-    await page.goto(ROUTE);
-    await expect(page.getByRole("button", { name: "X にポスト" })).toBeHidden();
-    await page.getByRole("button", { name: "全部埋める" }).tap();
-    await expect(count(page)).toHaveText("黒 64・白 0・空き 0");
-    await page.getByRole("button", { name: "この形を共有" }).tap();
-    await page.waitForFunction(() => "shared" in window);
-    expect(
-      await page.evaluate(() => (window as unknown as { shared: ShareData }).shared.text),
-    ).toBe(`言い訳キューブ\n${page.url()}`);
-    expect(await readImage(page, "shared")).toMatchObject({
-      type: "image/png",
-      width: 1200,
-      height: 675,
-    });
-  });
+  await page.getByRole("button", { name: "アプリで共有" }).click();
+  await page.waitForFunction(() => "shared" in window);
+  expect(await page.evaluate(() => (window as unknown as { shared: ShareData }).shared.text)).toBe(
+    `言い訳キューブ\n${page.url()}`,
+  );
+  expect(await readImage(page, "shared")).toEqual(image);
 });
 
 test("立体にマウスを乗せているあいだ、スペースで色が、Shift＋スペースで道具が替わる", async ({
