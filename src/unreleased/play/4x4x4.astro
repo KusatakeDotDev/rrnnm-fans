@@ -1010,6 +1010,12 @@ const GROUPS = [
       text-overflow: ellipsis;
     }
 
+    /* 離すと枠が二重に見えるので、欄の枠に重ねて1本にする。 */
+    .url input:focus-visible {
+      outline-width: 4px;
+      outline-offset: -2px;
+    }
+
     .actions {
       grid-area: actions;
       display: flex;
