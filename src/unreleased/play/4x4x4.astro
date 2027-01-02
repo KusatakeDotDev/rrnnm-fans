@@ -203,7 +203,6 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
           全部消す
         </button>
       </div>
-      <p class="count tabular" role="status" data-cubes-count></p>
       <button type="button" class="open-share" aria-haspopup="dialog" data-cubes-share-open>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <circle cx="18" cy="5.5" r="2.5" />
@@ -215,6 +214,8 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
       </button>
       <p class="message" role="status" data-cubes-message></p>
     </div>
+    {/* 置いた・消したことは、見た目では立体で分かるので、個数は読み上げだけにする。 */}
+    <p class="sr-only" role="status" data-cubes-count></p>
     <p class="sr-only" role="status" data-cubes-cursor></p>
   </form>
 
@@ -977,15 +978,37 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
     }
 
     .grid {
+      position: relative;
+      isolation: isolate;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       width: 100%;
-      border: 2px solid var(--cube-ink);
+      padding: 1px;
       aspect-ratio: 1;
+      /* ハイコントラストで地の色が消えると、黒と白と空きの見分けがつかないため。 */
+      /* stylelint-disable-next-line plugin/use-baseline -- 強制カラーのあるブラウザでだけ効けばよく、無いブラウザでは読まれないだけ */
+      forced-color-adjust: none;
+    }
+
+    .grid::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border: 3px solid var(--cube-ink);
     }
 
     .grid > span {
-      border: 1px solid var(--cube-ink);
+      z-index: 1;
+      margin: -1px;
+      border: 2px solid var(--cube-ink);
+    }
+
+    /* 明るい線は、黒どうしの境目だけに残す。ほかの境目と外枠は、上に重なる濃い線で隠れる。 */
+    .grid > [data-color="black"] {
+      z-index: 0;
+      border-color: var(--cube-black-edge);
+      background: var(--cube-ink);
     }
 
     /* 空きは、白いキューブと見分けがつくよう、斜線にする。 */
@@ -995,10 +1018,6 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
 
     .grid > [data-color="white"] {
       background: var(--cube-white-z);
-    }
-
-    .grid > [data-color="black"] {
-      background: var(--cube-ink);
     }
 
     .tools {
@@ -1310,13 +1329,9 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
       height: 1.25rem;
     }
 
-    .count,
-    .message {
-      margin: 0;
-    }
-
     .message {
       flex: 1 0 100%;
+      margin: 0;
     }
 
     /* 読み上げの対象から外れないよう、消さずに、行の隙間だけを打ち消す。 */
