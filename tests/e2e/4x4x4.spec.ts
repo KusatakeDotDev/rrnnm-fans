@@ -270,6 +270,8 @@ test("キーボードだけで置いて消せ、途中で切れた URL では、
 
   const board = page.getByRole("application", { name: "組み立てている立体" });
   const cursor = page.locator("[data-cubes-cursor]");
+  const floor = page.locator('[data-cubes-stage] [data-kind="floor"]').first();
+  const initial = await floor.getAttribute("points");
   await board.focus();
   await page.keyboard.press("ArrowRight");
   await expect(cursor).toHaveText("左から1、奥から4、下から1、空き");
@@ -290,4 +292,15 @@ test("キーボードだけで置いて消せ、途中で切れた URL では、
   await expect(count(page)).toHaveText("黒 0・白 0・空き 64");
   await page.keyboard.press("Tab");
   await expect(board).not.toBeFocused();
+
+  // 図を押すとその向きから見え、もう一度押すと、はじめの向きに戻る。
+  const top = page.getByRole("button", { name: "上から" });
+  const turned = await floor.getAttribute("points");
+  await top.press("Enter");
+  await expect(top).toHaveAttribute("aria-pressed", "true");
+  const flat = await floor.getAttribute("points");
+  await top.press("Enter");
+  await expect(top).toHaveAttribute("aria-pressed", "false");
+  await expect(floor).toHaveAttribute("points", initial!);
+  expect(new Set([initial, turned, flat]).size).toBe(3);
 });

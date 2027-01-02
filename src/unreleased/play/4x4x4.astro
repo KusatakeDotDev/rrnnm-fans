@@ -92,7 +92,6 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
       <div class="board" role="application" tabindex="0" aria-label="組み立てている立体" aria-describedby="cubes-keys" data-cubes-board>
         <svg viewBox="-4 -3.7 8 7.4" aria-hidden="true" focusable="false" data-cubes-stage></svg>
       </div>
-      <button type="button" class="angle" data-cubes-look="angle">ななめから</button>
       <div class="history">
         <button type="button" aria-label="元に戻す" title="元に戻す（Ctrl＋Z）" data-cubes-undo>
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.5 5 4 9.5 8.5 14M4 9.5h10.5a5 5 0 0 1 0 10H10" /></svg>
@@ -141,13 +140,13 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
 
     <div class="views">
       <div class="view">
-        <button type="button" data-cubes-look="top">
+        <button type="button" aria-pressed="false" data-cubes-look="top">
           <span class="name">上から</span>
           <span class="grid" data-cubes-view="top">{Array.from({ length: 16 }, () => <span />)}</span>
         </button>
       </div>
       <div class="view">
-        <button type="button" data-cubes-look="side">
+        <button type="button" aria-pressed="false" data-cubes-look="side">
           <span class="name">横から</span>
           <span class="grid" data-cubes-view="side">{Array.from({ length: 16 }, () => <span />)}</span>
         </button>
@@ -326,6 +325,7 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
   const shareDialog = document.querySelector<HTMLDialogElement>('[data-cubes-share-dialog]')!;
   const preview = shareDialog.querySelector<HTMLImageElement>('[data-cubes-preview]')!;
   const urlField = shareDialog.querySelector<HTMLInputElement>('[data-cubes-url]')!;
+  const looks = root.querySelectorAll<HTMLButtonElement>('[data-cubes-look]');
   const undo = root.querySelector<HTMLButtonElement>('[data-cubes-undo]')!;
   const redo = root.querySelector<HTMLButtonElement>('[data-cubes-redo]')!;
   const views = {
@@ -470,6 +470,11 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
     if (count.textContent !== text) count.textContent = text;
     const tool = root.querySelector<HTMLInputElement>('input[name="tool"]:checked')!.labels![0]!.textContent.trim();
     for (const act of acts) act.textContent = tool;
+    for (const button of looks) {
+      const pressed = looksFrom(lookOf(button));
+      button.setAttribute('aria-pressed', String(pressed));
+      button.title = pressed ? 'もう一度押すと、ななめに戻る' : '';
+    }
     undo.disabled = past.length === 0;
     redo.disabled = future.length === 0;
   }
@@ -524,6 +529,12 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
     const current = brushWith(tool);
     commit(applyBrush(board, cellsAt(at, current), current));
   }
+
+  const lookOf = (button: HTMLButtonElement) =>
+    CAMERAS[button.dataset.cubesLook === 'top' ? 'top' : (chosen('side') as Side)];
+  /** カメラが、今その向きにあるか。 */
+  const looksFrom = ({ yaw, pitch }: Camera) =>
+    Math.abs(nearestYaw(camera.yaw, yaw) - camera.yaw) + Math.abs(pitch - camera.pitch) < 0.001;
 
   function look(target: Camera): void {
     cancelAnimationFrame(flight);
@@ -669,10 +680,10 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
 
   root.addEventListener('change', update);
   root.addEventListener('submit', (event) => event.preventDefault());
-  for (const button of root.querySelectorAll<HTMLButtonElement>('[data-cubes-look]')) {
+  for (const button of looks) {
     button.addEventListener('click', () => {
-      const { cubesLook } = button.dataset;
-      look(cubesLook === 'angle' ? ANGLE : CAMERAS[cubesLook === 'top' ? 'top' : (chosen('side') as Side)]);
+      const target = lookOf(button);
+      look(looksFrom(target) ? ANGLE : target);
     });
   }
   undo.addEventListener('click', () => travel(past, future));
@@ -839,12 +850,6 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
       border-radius: var(--radius-thumb);
     }
 
-    .angle {
-      position: absolute;
-      top: 0;
-      left: 0;
-    }
-
     .history {
       position: absolute;
       top: 0;
@@ -973,8 +978,29 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
       font-weight: 700;
     }
 
+    .view .name {
+      position: relative;
+      align-self: center;
+      border-radius: 0.5rem;
+      padding: 0 var(--space-3) 0.375rem;
+    }
+
     .view button:hover .name {
       text-decoration-line: underline;
+    }
+
+    /* 今その向きで見ている印。選択肢の選択中（.choices）とそろえる。 */
+    .view [aria-pressed="true"] .name {
+      background-color: var(--color-frame);
+    }
+
+    .view [aria-pressed="true"] .name::after {
+      content: "";
+      position: absolute;
+      bottom: 3px;
+      left: calc(50% - 0.625rem);
+      width: 1.25rem;
+      border-bottom: 3px solid;
     }
 
     .grid {
