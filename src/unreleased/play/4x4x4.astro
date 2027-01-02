@@ -120,19 +120,26 @@ const GROUPS = [
         </button>
       </div>
       <p class="count tabular" role="status" data-cubes-count></p>
+      <button type="button" class="open-share" aria-haspopup="dialog" data-cubes-share-open>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="18" cy="5.5" r="2.5" />
+          <circle cx="6" cy="12" r="2.5" />
+          <circle cx="18" cy="18.5" r="2.5" />
+          <path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1" />
+        </svg>
+        共有
+      </button>
+      <p class="message" role="status" data-cubes-message></p>
     </div>
+    <p class="sr-only" role="status" data-cubes-cursor></p>
+  </form>
 
-    <div class="share" role="group" aria-labelledby="cubes-share">
+  <dialog class="share on-paper" aria-labelledby="cubes-share" data-cubes-share-dialog>
+    <div class="share-body">
       <div class="share-head">
-        <p class="name" id="cubes-share">この形を共有</p>
-        <button type="button" data-cubes-share hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <circle cx="18" cy="5.5" r="2.5" />
-            <circle cx="6" cy="12" r="2.5" />
-            <circle cx="18" cy="18.5" r="2.5" />
-            <path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1" />
-          </svg>
-          アプリで共有
+        <h2 id="cubes-share">この形を共有</h2>
+        <button type="button" class="icon" aria-label="閉じる" title="閉じる" data-cubes-share-close>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>
       </div>
       <div class="preview">
@@ -153,10 +160,10 @@ const GROUPS = [
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="idle" d={COPY} /><path class="done" d={CHECK} /></svg>
         </button>
       </div>
-      <p role="status" data-cubes-message></p>
+      <button type="button" class="app" data-cubes-share hidden>アプリで共有</button>
+      <p class="sr-only" role="status" data-cubes-share-message></p>
     </div>
-    <p class="sr-only" role="status" data-cubes-cursor></p>
-  </form>
+  </dialog>
 
   <p class="source">
     元ネタ: <a href={STREAM} target="_blank" rel="noopener noreferrer">【絶対遵守】「ルールを破ったら死ぬ部屋」から脱出するゲーム（6:11:40 ごろから）<span class="sr-only">（外部サイトを新しいタブで開く）</span></a><br />
@@ -207,8 +214,6 @@ const GROUPS = [
   const DRAG_SLOP = 6;
   /** 上から・横からへカメラを回す時間（ミリ秒）。 */
   const FLY = 320;
-  /** 形が変わってから、共有の画像を描き直すまでの間（ミリ秒）。続けて置いているあいだは描かない。 */
-  const PREVIEW_DELAY = 200;
   /** コピーや保存のあと、ボタンをチェックの絵にしておく時間（ミリ秒）。 */
   const DONE = 2000;
   const IMAGE_NAME = '4x4x4.png';
@@ -232,8 +237,9 @@ const GROUPS = [
   const cursorStatus = root.querySelector<HTMLElement>('[data-cubes-cursor]')!;
   const message = root.querySelector<HTMLElement>('[data-cubes-message]')!;
   const count = root.querySelector<HTMLElement>('[data-cubes-count]')!;
-  const preview = root.querySelector<HTMLImageElement>('[data-cubes-preview]')!;
-  const urlField = root.querySelector<HTMLInputElement>('[data-cubes-url]')!;
+  const shareDialog = document.querySelector<HTMLDialogElement>('[data-cubes-share-dialog]')!;
+  const preview = shareDialog.querySelector<HTMLImageElement>('[data-cubes-preview]')!;
+  const urlField = shareDialog.querySelector<HTMLInputElement>('[data-cubes-url]')!;
   const undo = root.querySelector<HTMLButtonElement>('[data-cubes-undo]')!;
   const redo = root.querySelector<HTMLButtonElement>('[data-cubes-redo]')!;
   const views = {
@@ -256,11 +262,6 @@ const GROUPS = [
   let flight = 0;
   let frame = 0;
   const wheel = { height: 0, width: 0 };
-  /** 今の形の画像。形か、横から見る向きが変わったら描き直す。 */
-  let image: Promise<Blob> | null = null;
-  let previewed: Promise<Blob> | null = null;
-  let previewTimer = 0;
-  let previewNear = false;
 
   const chosen = (name: string) => new FormData(root).get(name) as string;
   const choose = (name: string, value: string) => {
@@ -400,43 +401,12 @@ const GROUPS = [
     board = next;
     message.textContent = '';
     update();
-    refreshShare();
     try {
       // 再読み込みで消えないようにし、アドレスバーの URL をそのまま渡しても同じ形が開くようにする。
       history.replaceState(history.state, '', shareUrl());
     } catch {
       // Safari は短い間に何度も書き換えると拒む。共有のボタンは、アドレスバーではなく今の形から URL を作る。
     }
-  }
-
-  function shareImage(): Promise<Blob> {
-    const side = root.querySelector<HTMLInputElement>('input[name="side"]:checked')!;
-    return (image ??= drawShareImage(root, {
-      board,
-      camera: ANGLE,
-      side: side.value as Side,
-      sideLabel: side.labels![0]!.textContent.trim(),
-      arrow: arrow(side.value as Side),
-    }));
-  }
-
-  async function showPreview(): Promise<void> {
-    const drawing = shareImage();
-    if (drawing === previewed) return;
-    const blob = await drawing;
-    // 描いているあいだに形が変わったら、次の画像に任せる。
-    if (drawing !== image) return;
-    previewed = drawing;
-    URL.revokeObjectURL(preview.src);
-    preview.src = URL.createObjectURL(blob);
-    preview.hidden = false;
-  }
-
-  function refreshShare(): void {
-    image = null;
-    urlField.value = shareUrl();
-    clearTimeout(previewTimer);
-    if (previewNear) previewTimer = window.setTimeout(showPreview, PREVIEW_DELAY);
   }
 
   function commit(next: Board): void {
@@ -568,10 +538,10 @@ const GROUPS = [
   );
 
   document.addEventListener('keydown', (event) => {
-    if (event.code !== 'Space' || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (shareDialog.open || event.code !== 'Space' || event.ctrlKey || event.metaKey || event.altKey) return;
     // 立体を触っていないときは、ページのスクロールや、選んだボタンを押すキーのままにする。
     const focused = document.activeElement;
-    if (focused !== keyboard && (!pointer || focused?.matches('a, button, input:not([readonly])'))) return;
+    if (focused !== keyboard && (!pointer || focused?.matches('a, button, input'))) return;
     event.preventDefault();
     if (!event.repeat) chooseNext(event.shiftKey ? 'tool' : 'color');
   });
@@ -609,10 +579,7 @@ const GROUPS = [
     update();
   });
 
-  root.addEventListener('change', (event) => {
-    update();
-    if ((event.target as HTMLInputElement).name === 'side') refreshShare();
-  });
+  root.addEventListener('change', update);
   root.addEventListener('submit', (event) => event.preventDefault());
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-cubes-look]')) {
     button.addEventListener('click', () => {
@@ -623,7 +590,7 @@ const GROUPS = [
   undo.addEventListener('click', () => travel(past, future));
   redo.addEventListener('click', () => travel(future, past));
   document.addEventListener('keydown', (event) => {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    if (shareDialog.open || !(event.ctrlKey || event.metaKey) || event.altKey) return;
     const key = event.key.toLowerCase();
     // ⌘＋Y は、Mac のブラウザが履歴を開くキーなので取らない。
     const redoes = key === 'z' ? event.shiftKey : key === 'y' && event.ctrlKey;
@@ -635,79 +602,107 @@ const GROUPS = [
   root.querySelector('[data-cubes-fill]')!.addEventListener('click', () => commit(filledBoard(chosen('color') as Color)));
   root.querySelector('[data-cubes-clear]')!.addEventListener('click', () => commit(filledBoard(null)));
 
-  // 画面の外にあるあいだは描かず、置く操作を重くしない。
-  new IntersectionObserver(
-    ([entry]) => {
-      previewNear = entry!.isIntersecting;
-      if (previewNear) void showPreview();
-    },
-    { rootMargin: '200px' },
-  ).observe(preview.parentElement!);
+  /** 共有のダイアログを開いたときの形の画像。 */
+  let image: Promise<Blob>;
+  root.querySelector('[data-cubes-share-open]')!.addEventListener('click', async () => {
+    const side = root.querySelector<HTMLInputElement>('input[name="side"]:checked')!;
+    const drawing = (image = drawShareImage(root, {
+      board,
+      camera: ANGLE,
+      side: side.value as Side,
+      sideLabel: side.labels![0]!.textContent.trim(),
+      arrow: arrow(side.value as Side),
+    }));
+    urlField.value = shareUrl();
+    report('');
+    preview.hidden = true;
+    shareDialog.showModal();
+    const blob = await drawing;
+    // 描いているあいだに閉じて、別の形で開き直したら、次の画像に任せる。
+    if (drawing !== image) return;
+    URL.revokeObjectURL(preview.src);
+    preview.src = URL.createObjectURL(blob);
+    preview.hidden = false;
+  });
 
+  // URL をドラッグで選び、ダイアログの外で離したときは、閉じない。
+  let pressedOutside = false;
+  shareDialog.addEventListener('pointerdown', (event) => {
+    pressedOutside = event.target === shareDialog;
+  });
+  shareDialog.addEventListener('click', (event) => {
+    if (pressedOutside && event.target === shareDialog) shareDialog.close();
+  });
+  shareDialog.querySelector('[data-cubes-share-close]')!.addEventListener('click', () => shareDialog.close());
+
+  const result = shareDialog.querySelector<HTMLElement>('[data-cubes-share-message]')!;
   const doneTimers = new Map<HTMLElement, number>();
-  /** できたことを、押したボタンの絵と、読み上げで伝える。 */
-  function succeed(button: HTMLElement, text: string): void {
-    message.textContent = '';
-    cursorStatus.textContent = text;
-    button.dataset.cubesDone = '';
-    clearTimeout(doneTimers.get(button));
+  /** 結果を伝える。できたことは、押したボタン（`done`）の絵で分かるので、文は読み上げだけにする。 */
+  function report(text: string, done?: HTMLElement): void {
+    result.textContent = text;
+    result.classList.toggle('sr-only', !text || Boolean(done));
+    if (!done) return;
+    done.dataset.cubesDone = '';
+    clearTimeout(doneTimers.get(done));
     doneTimers.set(
-      button,
-      window.setTimeout(() => delete button.dataset.cubesDone, DONE),
+      done,
+      window.setTimeout(() => delete done.dataset.cubesDone, DONE),
     );
   }
 
-  const copyImage = root.querySelector<HTMLButtonElement>('[data-cubes-copy-image]')!;
+  const copyImage = shareDialog.querySelector<HTMLButtonElement>('[data-cubes-copy-image]')!;
   copyImage.addEventListener('click', async () => {
     try {
       // 画像ができるのを待ってから呼ぶと、Safari が拒む。
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': shareImage() })]);
-      succeed(copyImage, '画像をコピーしました');
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': image })]);
+      report('画像をコピーしました', copyImage);
     } catch {
-      message.textContent = '画像をコピーできませんでした。プレビューの画像から直接コピーするか、保存してください。';
+      report('画像をコピーできませんでした。プレビューの画像から直接コピーするか、保存してください。');
     }
   });
 
-  const save = root.querySelector<HTMLButtonElement>('[data-cubes-save]')!;
+  const save = shareDialog.querySelector<HTMLButtonElement>('[data-cubes-save]')!;
   save.addEventListener('click', async () => {
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(await shareImage());
+    link.href = URL.createObjectURL(await image);
     link.download = IMAGE_NAME;
     link.click();
     URL.revokeObjectURL(link.href);
-    succeed(save, '画像を保存しました');
+    report('画像を保存しました', save);
   });
 
   urlField.addEventListener('click', () => urlField.select());
-  const copyUrl = root.querySelector<HTMLButtonElement>('[data-cubes-copy-url]')!;
+  const copyUrl = shareDialog.querySelector<HTMLButtonElement>('[data-cubes-copy-url]')!;
   copyUrl.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(shareUrl());
-      succeed(copyUrl, 'URL をコピーしました');
+      await navigator.clipboard.writeText(urlField.value);
+      report('URL をコピーしました', copyUrl);
     } catch {
-      message.textContent = 'URL をコピーできませんでした。欄から直接コピーしてください。';
+      report('URL をコピーできませんでした。欄から直接コピーしてください。');
     }
   });
 
-  const shareButton = root.querySelector<HTMLButtonElement>('[data-cubes-share]')!;
+  const shareButton = shareDialog.querySelector<HTMLButtonElement>('[data-cubes-share]')!;
   const sharesImage = navigator.canShare?.({ files: [new File([], IMAGE_NAME, { type: 'image/png' })] }) ?? false;
   shareButton.hidden = !('share' in navigator);
   shareButton.addEventListener('click', async () => {
-    message.textContent = '';
+    report('');
     try {
-      const files = sharesImage ? [new File([await shareImage()], IMAGE_NAME, { type: 'image/png' })] : undefined;
+      const files = sharesImage ? [new File([await image], IMAGE_NAME, { type: 'image/png' })] : undefined;
       // 受け取るアプリが `url` を使うとは限らないので、文に入れる。
-      await navigator.share({ files, text: `${TITLE}\n${shareUrl()}` });
+      await navigator.share({ files, text: `${TITLE}\n${urlField.value}` });
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
-      message.textContent = '共有できませんでした。画像か URL をコピーして使ってください。';
+      report('共有できませんでした。画像か URL をコピーして使ってください。');
     }
   });
 
   // 同じタブで、別の形の URL を開いたとき。
-  window.addEventListener('hashchange', openShared);
+  window.addEventListener('hashchange', () => {
+    shareDialog.close();
+    openShared();
+  });
   openShared();
-  refreshShare();
   draw();
 </script>
 
@@ -736,8 +731,7 @@ const GROUPS = [
       grid-template:
         "stage views" auto
         "tools tools" auto
-        "actions actions" auto
-        "share share" auto / minmax(0, 1fr) 13rem;
+        "actions actions" auto / minmax(0, 1fr) 13rem;
       gap: var(--space-6);
       width: 100%;
       max-width: 52rem;
@@ -945,17 +939,32 @@ const GROUPS = [
     }
 
     .share {
-      grid-area: share;
-      display: grid;
-      grid-template-columns: minmax(0, 34rem);
-      justify-content: center;
-      gap: var(--space-3);
-      border-top: 2px solid var(--color-frame);
-      padding-top: var(--space-6);
+      width: min(38rem, calc(100% - 1rem));
+      max-width: none;
+      max-height: calc(100svh - 2rem);
+      border: var(--border-sticker) solid var(--color-outline);
+      border-radius: var(--radius-tile);
+      padding: 0;
+      box-shadow: var(--offset-tile) var(--offset-tile) 0 var(--color-outline);
     }
 
+    .share::backdrop {
+      background-color: color-mix(in srgb, var(--color-outline) 60%, transparent);
+    }
+
+    .share-body {
+      display: grid;
+      gap: var(--space-3);
+      padding: clamp(var(--space-4), 4vw, var(--space-6));
+    }
+
+    .share h2,
     .share p {
       margin: 0;
+    }
+
+    .share h2 {
+      font-size: var(--text-base);
     }
 
     .share [hidden] {
@@ -966,7 +975,6 @@ const GROUPS = [
       display: flex;
       align-items: center;
       justify-content: space-between;
-      min-height: var(--tap-size);
     }
 
     /* 画像ができる前から場所を取り、下の欄を動かさない。 */
@@ -1048,6 +1056,15 @@ const GROUPS = [
       font: inherit;
       font-weight: 700;
       cursor: pointer;
+    }
+
+    .open-share {
+      margin-left: auto;
+    }
+
+    .share .app {
+      justify-self: center;
+      margin-top: var(--space-3);
     }
 
     .history button:disabled {
@@ -1135,8 +1152,18 @@ const GROUPS = [
       fill: var(--cube-black-x);
     }
 
-    .count {
-      margin: 0 0 0 auto;
+    .count,
+    .message {
+      margin: 0;
+    }
+
+    .message {
+      flex: 1 0 100%;
+    }
+
+    /* 読み上げの対象から外れないよう、消さずに、行の隙間だけを打ち消す。 */
+    .message:empty {
+      margin-top: calc(-1 * var(--space-3));
     }
 
     .source {
@@ -1150,8 +1177,7 @@ const GROUPS = [
           "stage" auto
           "tools" auto
           "views" auto
-          "actions" auto
-          "share" auto / minmax(0, 1fr);
+          "actions" auto / minmax(0, 1fr);
         margin-top: var(--space-8);
         border-width: var(--border-sticker);
         border-radius: var(--radius-tile);

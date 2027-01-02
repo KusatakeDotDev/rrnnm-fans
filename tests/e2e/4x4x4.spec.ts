@@ -75,8 +75,10 @@ test("マウスで置き、ホイールで縦と横に伸ばし、作った形�
   await page.mouse.up();
   await expect(count(page)).toHaveText("黒 6・白 0・空き 58");
 
+  await page.getByRole("button", { name: "共有", exact: true }).click();
   await page.getByRole("button", { name: "URL をコピー" }).click();
-  await expect(page.locator("[data-cubes-cursor]")).toHaveText("URL をコピーしました");
+  await expect(page.locator("[data-cubes-share-message]")).toHaveText("URL をコピーしました");
+  await page.getByRole("button", { name: "閉じる" }).click();
   const url = await page.evaluate(() => navigator.clipboard.readText());
   expect(url).toMatch(/\/play\/4x4x4\/#[\w-]{17}$/);
   // アドレスバーの URL をそのまま渡しても、同じ形が開く。
@@ -147,23 +149,32 @@ test("今の形の画像と URL を見せ、コピー・保存・アプリでの
     navigator.share = async (data) => void Object.assign(window, { shared: data });
   });
   await page.goto(ROUTE);
-  const preview = page.getByRole("img", { name: "今の形を" });
-  const url = page.getByRole("textbox", { name: "URL" });
-  // プレビューは、共有の欄が画面に近づいてから描く。
-  const share = page.getByRole("group", { name: "この形を共有" });
-  await share.scrollIntoViewIfNeeded();
-  await expect(preview).toBeVisible();
-  await expect(url).toHaveValue(page.url());
-
+  const openShare = page.getByRole("button", { name: "共有", exact: true });
+  const dialog = page.getByRole("dialog", { name: "この形を共有" });
+  const preview = dialog.getByRole("img", { name: "今の形を" });
+  const url = dialog.getByRole("textbox", { name: "URL" });
   // 上からと横からの図（216px 四方が2つ）が、境目の線を除いて黒い。
   const full = 216 * 216 * 2 * 0.8;
-  await expect.poll(async () => (await readImage(page, "preview")).black).toBeLessThan(full);
+
+  await expect(preview).toBeHidden();
+  await openShare.click();
+  await expect(preview).toBeVisible();
+  await expect(url).toHaveValue(page.url());
+  expect((await readImage(page, "preview")).black).toBeLessThan(full);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
+  // 開き直すと、今の形に替わる。
   await page.getByRole("button", { name: "全部埋める" }).click();
   await expect(count(page)).toHaveText("黒 64・白 0・空き 0");
-  await share.scrollIntoViewIfNeeded();
-  await expect.poll(async () => (await readImage(page, "preview")).black).toBeGreaterThan(full);
+  await openShare.click();
+  await expect(preview).toBeVisible();
+  // 開いているあいだは、見せている画像と形が食い違わないよう、後ろの形を変えない。
+  await page.keyboard.press("Control+z");
+  await expect(count(page)).toHaveText("黒 64・白 0・空き 0");
   const image = await readImage(page, "preview");
   expect(image).toMatchObject({ type: "image/png", width: 1200, height: 675 });
+  expect(image.black).toBeGreaterThan(full);
 
   await expect(url).toHaveValue(/#[\w-]{17}$/);
   await expect(url).toHaveValue(page.url());
@@ -174,10 +185,16 @@ test("今の形の画像と URL を見せ、コピー・保存・アプリでの
       field.value.slice(field.selectionStart!, field.selectionEnd!),
     ),
   ).toBe(page.url());
+  // ドラッグで選んで、ダイアログの外で離しても閉じない。
+  await url.hover();
+  await page.mouse.down();
+  await page.mouse.move(2, 2);
+  await page.mouse.up();
+  await expect(dialog).toBeVisible();
 
   const copy = page.getByRole("button", { name: "画像をコピー" });
   await copy.click();
-  await expect(page.locator("[data-cubes-cursor]")).toHaveText("画像をコピーしました");
+  await expect(page.locator("[data-cubes-share-message]")).toHaveText("画像をコピーしました");
   // 押したボタンだけが、しばらくチェックの絵に替わり、元に戻る。
   await expect(page.locator("[data-cubes-done]")).toHaveCount(1);
   await expect(copy.locator(".done")).toBeVisible();
@@ -195,6 +212,9 @@ test("今の形の画像と URL を見せ、コピー・保存・アプリでの
     `言い訳キューブ\n${page.url()}`,
   );
   expect(await readImage(page, "shared")).toEqual(image);
+
+  await page.mouse.click(2, 2);
+  await expect(dialog).toBeHidden();
 });
 
 test("立体にマウスを乗せているあいだ、スペースで色が、Shift＋スペースで道具が替わる", async ({
