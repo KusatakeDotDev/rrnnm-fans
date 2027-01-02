@@ -9,6 +9,7 @@ const VIDEO = 'oG0KEMSZUC8';
 const START = 22300;
 const STREAM = `https://www.youtube.com/watch?v=${VIDEO}&t=${START}s`;
 const STREAM_TITLE = '【絶対遵守】「ルールを破ったら死ぬ部屋」から脱出するゲーム';
+const GAME = 'https://store.steampowered.com/app/4581880';
 
 const TOOLS = [
   { value: 'place', label: '置く' },
@@ -265,6 +266,9 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
     referrerpolicy="strict-origin-when-cross-origin"
     allowfullscreen></iframe>
+  <p class="source">
+    配信のゲーム: <a href={GAME} target="_blank" rel="noopener noreferrer">絶対遵守（Steam）<span class="sr-only">（外部サイトを新しいタブで開く）</span></a>
+  </p>
 
   <IndexLink />
 </Base>
@@ -1380,6 +1384,10 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
     .source {
       margin: var(--space-8) 0 0;
       text-align: center;
+    }
+
+    .player + .source {
+      margin-top: var(--space-4);
     }
 
     /* YouTube の規約で、プレイヤーは 200px 四方より小さくできず、どこも隠せない（角も丸く切らない）。 */
