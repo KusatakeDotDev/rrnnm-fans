@@ -17,7 +17,7 @@ const PORT = Number(process.env["E2E_PORT"] || 4321);
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 /**
- * YouTube の oEmbed と画像も共通では遮断し、専用テストの page.route で成功・失敗を返す。
+ * YouTube の oEmbed と画像も共通では遮断し、専用テストの page.route で成功・失敗を返す。埋め込みのプレイヤー（youtube-nocookie.com）も読ませない。
  * ブラウザを使う規約テストでは、X の埋め込み（src/pages/references.astro）を読ませない。
  * 読ませると、axe が回る時点で X の引用や iframe が出ているかどうかが毎回変わり、出ていれば X の中まで降りて
  * こちらで直せない違反を拾う。結果が X の描き方と通信に左右される。止めれば、どのテストも
@@ -37,7 +37,7 @@ const BLOCK_EXTERNAL_EMBEDS = {
   launchOptions: {
     executablePath: process.env["PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"],
     args: [
-      "--host-resolver-rules=MAP platform.x.com ~NOTFOUND, MAP publish.x.com ~NOTFOUND, MAP www.youtube.com ~NOTFOUND, MAP i.ytimg.com ~NOTFOUND, MAP booth.pximg.net ~NOTFOUND",
+      "--host-resolver-rules=MAP platform.x.com ~NOTFOUND, MAP publish.x.com ~NOTFOUND, MAP www.youtube.com ~NOTFOUND, MAP www.youtube-nocookie.com ~NOTFOUND, MAP i.ytimg.com ~NOTFOUND, MAP booth.pximg.net ~NOTFOUND",
     ],
   },
 };

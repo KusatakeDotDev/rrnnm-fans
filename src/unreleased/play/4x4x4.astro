@@ -4,8 +4,11 @@
 import Base from '../../layouts/Base.astro';
 import IndexLink from '../../pages/play/_IndexLink.astro';
 
-// 6:11:40 ごろから。
-const STREAM = 'https://www.youtube.com/watch?v=oG0KEMSZUC8&t=22300s';
+const VIDEO = 'oG0KEMSZUC8';
+/** 6:11:40 ごろから（秒）。 */
+const START = 22300;
+const STREAM = `https://www.youtube.com/watch?v=${VIDEO}&t=${START}s`;
+const STREAM_TITLE = '【絶対遵守】「ルールを破ったら死ぬ部屋」から脱出するゲーム';
 
 const TOOLS = [
   { value: 'place', label: '置く' },
@@ -250,9 +253,18 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
   </dialog>
 
   <p class="source">
-    元ネタ: <a href={STREAM} target="_blank" rel="noopener noreferrer">【絶対遵守】「ルールを破ったら死ぬ部屋」から脱出するゲーム（6:11:40 ごろから）<span class="sr-only">（外部サイトを新しいタブで開く）</span></a><br />
+    元ネタ: <a href={STREAM} target="_blank" rel="noopener noreferrer">{STREAM_TITLE}（6:11:40 ごろから）<span class="sr-only">（外部サイトを新しいタブで開く）</span></a><br />
     ※ゲームの終盤のネタバレを含みます。
   </p>
+  {/* YouTube の「共有」→「埋め込む」のコード。見たことをおすすめや広告の調整に使わせないよう、プライバシー強化モードのドメインにする。 */}
+  <iframe
+    class="player"
+    src={`https://www.youtube-nocookie.com/embed/${VIDEO}?start=${START}`}
+    title={`YouTube のプレイヤー: ${STREAM_TITLE}`}
+    loading="lazy"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+    referrerpolicy="strict-origin-when-cross-origin"
+    allowfullscreen></iframe>
 
   <IndexLink />
 </Base>
@@ -1368,6 +1380,18 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
     .source {
       margin: var(--space-8) 0 0;
       text-align: center;
+    }
+
+    /* YouTube の規約で、プレイヤーは 200px 四方より小さくできず、どこも隠せない（角も丸く切らない）。 */
+    .player {
+      display: block;
+      box-sizing: content-box;
+      width: calc(100% - 2 * var(--border-sticker));
+      max-width: 40rem;
+      min-height: 200px;
+      margin: var(--space-4) auto 0;
+      border: var(--border-sticker) solid var(--color-outline);
+      aspect-ratio: 16 / 9;
     }
 
     @media (max-width: 40rem) {
