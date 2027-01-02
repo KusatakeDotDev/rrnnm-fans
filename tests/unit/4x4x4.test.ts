@@ -223,8 +223,8 @@ describe("指した面", () => {
 describe("ブラシ", () => {
   it("どこを指しても、指したマスを含み、縦×横の数のマスが盤の中に収まる", () => {
     fc.assert(
-      fc.property(point, length, length, camera, (target, height, width, view) => {
-        const cells = brushCells(target, { height, width }, view);
+      fc.property(point, length, length, (target, height, width) => {
+        const cells = brushCells(target, { height, width });
         expect(new Set(cells.map(key)).size).toBe(height * width);
         expect(cells.map(key)).toContain(key(target));
         for (const { x, y, z } of cells)
@@ -235,14 +235,9 @@ describe("ブラシ", () => {
 
   it("縦は上へ、横は画面の右へ伸びる", () => {
     const wide = { height: 1, width: 2 };
-    expect(brushCells(p(1, 1, 0), { height: 2, width: 1 }, CAMERAS.front)).toEqual([
-      p(1, 1, 0),
-      p(1, 1, 1),
-    ]);
-    expect(brushCells(p(1, 1, 0), wide, CAMERAS.front)).toEqual([p(1, 1, 0), p(2, 1, 0)]);
-    expect(brushCells(p(1, 1, 0), wide, CAMERAS.right)).toEqual([p(1, 1, 0), p(1, 0, 0)]);
-    expect(brushCells(p(1, 1, 0), wide, CAMERAS.back)).toEqual([p(1, 1, 0), p(0, 1, 0)]);
-    expect(brushCells(p(1, 1, 0), wide, CAMERAS.left)).toEqual([p(1, 1, 0), p(1, 2, 0)]);
+    expect(brushCells(p(1, 1, 0), { height: 2, width: 1 })).toEqual([p(1, 1, 0), p(1, 1, 1)]);
+    expect(brushCells(p(1, 1, 0), wide)).toEqual([p(1, 1, 0), p(2, 1, 0)]);
+    expect(brushCells(p(3, 1, 0), wide)).toEqual([p(2, 1, 0), p(3, 1, 0)]);
   });
 
   const mixed = put(put(EMPTY, [p(0, 0, 0)], "white"), [p(1, 0, 0)], "black");

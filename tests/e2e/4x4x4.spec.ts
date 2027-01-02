@@ -94,6 +94,48 @@ test("マウスで置き、ホイールで縦と横に伸ばし、作った形�
   expect(await view(page, "top")).toBe("bbbn nnnn nnnn nnnn");
 });
 
+test("立体にマウスを乗せているあいだ、スペースで色が、Shift＋スペースで道具が替わる", async ({
+  page,
+}) => {
+  await page.goto(ROUTE);
+  const choice = (name: "道具" | "色", option: string) =>
+    page.getByRole("group", { name, exact: true }).getByRole("radio", { name: option });
+  const board = page.getByRole("application", { name: "組み立てている立体" });
+
+  // 直前にクリックしたボタンは、スペースで押されない。
+  await page.getByRole("button", { name: "選んだ色で全部埋める" }).click();
+  await expect(count(page)).toHaveText("黒 64・白 0・空き 0");
+  await page.getByRole("button", { name: "元に戻す" }).click();
+  await page.getByRole("button", { name: "選んだ色で全部埋める" }).click();
+  await board.hover();
+  const scrolled = await page.evaluate(() => scrollY);
+  await page.keyboard.press("Space");
+  await expect(choice("色", "白")).toBeChecked();
+  await expect(count(page)).toHaveText("黒 64・白 0・空き 0");
+  await page.keyboard.press("Shift+Space");
+  await expect(choice("道具", "塗る")).toBeChecked();
+  await board.click();
+  await expect(count(page)).toHaveText("黒 63・白 1・空き 0");
+  await page.keyboard.press("Shift+Space");
+  await expect(choice("道具", "消す")).toBeChecked();
+  await board.click();
+  await expect(count(page)).toHaveText("黒 63・白 0・空き 1");
+  await page.keyboard.press("Shift+Space");
+  await expect(choice("道具", "置く")).toBeChecked();
+  await expect(page.getByText("クリックで置く"), "案内がキーボード用に替わった").toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(choice("色", "黒")).toBeChecked();
+  expect(await page.evaluate(() => scrollY), "スペースで、ページが動いた").toBe(scrolled);
+
+  // Tab で選んだボタンは、マウスが立体の上にあっても、スペースで押せる。
+  await page.getByRole("button", { name: "元に戻す" }).focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Space");
+  await expect(count(page)).toHaveText("黒 63・白 1・空き 0");
+  await expect(choice("色", "黒")).toBeChecked();
+});
+
 test("キーボードだけで置いて消せ、途中で切れた URL では、そのことを伝える", async ({ page }) => {
   await page.goto(`${ROUTE}#AAAA`);
   await expect(page.locator("[data-cubes-message]")).toContainText("読めませんでした");
@@ -107,6 +149,10 @@ test("キーボードだけで置いて消せ、途中で切れた URL では、
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("PageUp");
+  await page.keyboard.press("Space");
+  await expect(cursor).toHaveText("白");
+  await page.keyboard.press("Space");
+  await expect(cursor).toHaveText("黒");
   await page.keyboard.press("Enter");
   await expect(cursor).toHaveText("左から2、奥から3、下から2、黒");
   await expect(count(page)).toHaveText("黒 1・白 0・空き 63");

@@ -42,8 +42,8 @@ const GROUPS = [
         <svg viewBox="-4 -3.7 8 7.4" aria-hidden="true" focusable="false" data-cubes-stage></svg>
       </div>
       <button type="button" class="angle" data-cubes-look="angle">ななめから</button>
-      <p class="hint keys" id="cubes-keys">矢印キーと PageUp・PageDown でマスを選び、Enter で置く<br />Delete で消す・Shift＋矢印キーで回す</p>
-      <p class="hint mouse">クリックで置く・右クリックで消す・ドラッグで回す<br />ホイールで縦に、Shift＋ホイールで横に伸びる</p>
+      <p class="hint keys" id="cubes-keys">矢印キーと PageUp・PageDown でマスを選び、Enter で置く<br />Delete で消す・Shift＋矢印キーで回す<br />スペースで色を、Shift＋スペースで道具を切り替える</p>
+      <p class="hint mouse">クリックで置く・右クリックで消す・ドラッグで回す<br />ホイールで縦に、Shift＋ホイールで横に伸びる<br />スペースで色を、Shift＋スペースで道具を切り替える</p>
       <p class="hint touch">タップで置く・ドラッグで回す</p>
     </div>
 
@@ -195,6 +195,15 @@ const GROUPS = [
   const choose = (name: string, value: string) => {
     root.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`)!.checked = true;
   };
+  /** 次の選択肢に替える。最後の次は、最初に戻る。 */
+  function chooseNext(name: string): void {
+    const options = [...root.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)];
+    const next = options[(options.findIndex(({ checked }) => checked) + 1) % options.length]!;
+    next.checked = true;
+    // スクリプトで替えた選択は、読み上げられないため。
+    cursorStatus.textContent = next.labels![0]!.textContent.trim();
+    update();
+  }
   const brushWith = (tool: Tool): Brush => ({
     tool,
     color: chosen('color') as Color,
@@ -210,7 +219,7 @@ const GROUPS = [
   function cellsAt(at: DOMPoint, { tool, height, width }: Brush): Point[] {
     const hit = hitAt(at);
     const target = hit && targetCell(hit, tool);
-    return target ? brushCells(target, { height, width }, camera) : [];
+    return target ? brushCells(target, { height, width }) : [];
   }
 
   const toStage = (event: MouseEvent) =>
@@ -265,7 +274,7 @@ const GROUPS = [
     frame = 0;
     const side = chosen('side') as Side;
     const current = brush();
-    const aimed = cursor ? brushCells(cursor, current, camera) : pointer && !press?.dragging ? cellsAt(pointer, current) : [];
+    const aimed = cursor ? brushCells(cursor, current) : pointer && !press?.dragging ? cellsAt(pointer, current) : [];
     const changed = changedCells(board, aimed, current);
     const marked = new Set(changed.map(keyOf));
     const placing = current.tool === 'place';
@@ -373,6 +382,18 @@ const GROUPS = [
     press = { id: event.pointerId, x: event.clientX, y: event.clientY, camera, dragging: false };
   });
 
+  function blurIf(selector: string): void {
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused.matches(selector)) focused.blur();
+  }
+  // クリックしたボタンにフォーカスが残っていると、スペースキーでもう一度押してしまうため。Tab で選んだものは外さない。
+  stage.addEventListener('pointerenter', () => blurIf(':not(:focus-visible)'));
+  // クリックで立体にフォーカスが移ると、次にスペースキーを押したとき、枠と案内がキーボード用に替わるため。
+  stage.addEventListener('mousedown', (event) => {
+    event.preventDefault();
+    blurIf(':not([data-cubes-board])');
+  });
+
   stage.addEventListener('pointermove', (event) => {
     // 指では、乗せるだけの操作が無いので、置く前の形は出さない。
     if (event.pointerType !== 'touch') pointer = toStage(event);
@@ -434,10 +455,19 @@ const GROUPS = [
     { passive: false },
   );
 
+  document.addEventListener('keydown', (event) => {
+    if (event.code !== 'Space' || event.ctrlKey || event.metaKey || event.altKey) return;
+    // 立体を触っていないときは、ページのスクロールや、選んだボタンを押すキーのままにする。
+    const focused = document.activeElement;
+    if (focused !== keyboard && (!pointer || focused?.matches('a, button, input'))) return;
+    event.preventDefault();
+    if (!event.repeat) chooseNext(event.shiftKey ? 'tool' : 'color');
+  });
+
   keyboard.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const move = MOVES[event.key];
-    const applies = event.key === 'Enter' || event.key === ' ';
+    const applies = event.key === 'Enter';
     const erases = event.key === 'Delete' || event.key === 'Backspace';
     if (!move && !applies && !erases) return;
     event.preventDefault();
@@ -452,7 +482,7 @@ const GROUPS = [
     } else {
       cursor ??= lastCursor;
       const current = brushWith(erases ? 'erase' : (chosen('tool') as Tool));
-      commit(applyBrush(board, brushCells(cursor, current, camera), current));
+      commit(applyBrush(board, brushCells(cursor, current), current));
     }
     if (cursor) {
       lastCursor = cursor;

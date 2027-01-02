@@ -198,9 +198,9 @@ export function targetCell(hit: Hit, tool: Tool): Point | null {
 }
 
 /** 起点を含む `length` マス。端で足りないぶんは、短くせずに反対側へずらす。 */
-function span(from: number, step: 1 | -1, length: number): number[] {
-  const first = step > 0 ? Math.min(from, SIZE - length) : Math.max(from, length - 1);
-  return Array.from({ length }, (_, i) => first + step * i);
+function span(from: number, length: number): number[] {
+  const first = Math.min(from, SIZE - length);
+  return Array.from({ length }, (_, i) => first + i);
 }
 
 interface Step {
@@ -236,15 +236,13 @@ export function moveCell(cell: Point, move: Move, camera: Camera): Point {
   return isInside(next) ? next : cell;
 }
 
-/** ブラシが掛かるマス。横は、画面の右にいちばん近い向きの軸に取る。 */
+/** ブラシが掛かるマス。横は、回しても伸びる向きが変わらないよう、いつも x に取る。 */
 export function brushCells(
   target: Point,
   { height, width }: Pick<Brush, "height" | "width">,
-  camera: Camera,
 ): Point[] {
-  const { axis, step } = screenAxes(camera).right;
-  const across = span(target[axis], step, width);
-  return span(target.z, 1, height).flatMap((z) => across.map((n) => ({ ...target, z, [axis]: n })));
+  const across = span(target.x, width);
+  return span(target.z, height).flatMap((z) => across.map((x) => ({ ...target, x, z })));
 }
 
 /** ブラシで変わるマスだけに絞る。置くのは空きだけ、塗る・消すのはキューブのあるマスだけ。 */
