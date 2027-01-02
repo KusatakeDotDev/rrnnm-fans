@@ -43,7 +43,7 @@ const decode = (text: string) =>
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&");
-const textOf = (markup: string) => decode(markup.replace(/<[^>]*>/g, ""));
+const textOf = (markup: string) => decode(markup.replace(/<[^>]*>/g, " "));
 const linksOf = (card: string) =>
   [...card.matchAll(/<a\b([^>]*)>/g)].map(([, attrs]) =>
     Object.fromEntries(

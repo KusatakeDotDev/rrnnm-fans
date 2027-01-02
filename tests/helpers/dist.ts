@@ -180,7 +180,7 @@ function resolveRefs(
 const TAG = {
   link: /<link\b([^>]*)>/gi,
   script: /<script\b([^>]*)>/gi,
-  scriptWithBody: /<script\b([^>]*)>([\s\S]*?)<\/script>/gi,
+  scriptWithBody: /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi,
 };
 const ATTR = {
   rel: /(?:^|\s)rel=["']([^"']*)["']/i,
@@ -266,8 +266,8 @@ const CSS_ESCAPE = /\\(?:([0-9a-f]{1,6})\s?|([\s\S]))/gi;
 function pageCodePoints(html: string, css: string): Set<number> {
   const body = /<body\b[^>]*>([\s\S]*)<\/body>/i.exec(html)?.[1] ?? html;
   const text = body
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(script|style|template)\b[\s\S]*?<\/\1\s*>/gi, "")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(script|style|template)\b[\s\S]*?<\/\1\s*>/gi, " ")
     .replace(/<[^>]*>/g, " ")
     .replace(ENTITY, (_, hex?: string, dec?: string, name?: string) =>
       name
