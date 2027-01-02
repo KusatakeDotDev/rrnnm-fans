@@ -1080,6 +1080,13 @@ const GROUPS = [
       cursor: pointer;
     }
 
+    /* 絵の枠と、長いほう（5文字）に合わせた文字の枠。文字数が違っても、絵と文字の頭がそろう。 */
+    .pair button {
+      display: grid;
+      grid-template-columns: 1.5rem 5em;
+      justify-items: start;
+    }
+
     .open-share {
       margin-left: auto;
     }
