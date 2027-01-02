@@ -76,14 +76,18 @@ export async function drawShareImage(
     context.stroke();
   };
   for (const face of floorFaces(camera)) {
-    polygon(corners(face), color("--cube-floor"), color("--cube-floor-edge"));
+    polygon(corners(face), color("--c-cube-floor"), color("--c-cube-floor-edge"));
   }
   polygon(arrow, color("--color-decor-pink"));
   const filled = (cell: Point) => cellAt(board, cell) !== null;
   for (const face of visibleFaces(camera, filled, filled)) {
-    const name = `--cube-${cellAt(board, face.cell)!}`;
+    const cell = cellAt(board, face.cell)!;
     const axis = face.normal.x ? "x" : face.normal.y ? "y" : "z";
-    polygon(corners(face), color(`${name}-${axis}`), color(`${name}-edge`));
+    polygon(
+      corners(face),
+      color(`--c-cube-${cell}-${axis}`),
+      color(cell === "black" ? "--c-cube-black-edge" : "--c-cube-ink"),
+    );
   }
 
   const grid = (view: readonly (readonly Cell[])[], label: string, y: number) => {
@@ -103,10 +107,10 @@ export async function drawShareImage(
       context.save();
       context.beginPath();
       context.rect(x, y, step, step);
-      context.fillStyle = color(cell === "black" ? "--cube-ink" : "--cube-white-z");
+      context.fillStyle = color(cell === "black" ? "--c-cube-ink" : "--c-cube-white-z");
       context.fill();
       context.clip();
-      context.strokeStyle = color("--cube-none");
+      context.strokeStyle = color("--c-cube-none");
       context.lineWidth = 5;
       // 空きは、白いキューブと見分けがつくよう、斜線にする。
       for (let from = x - step; !cell && from < x + step; from += 12) {
@@ -120,12 +124,12 @@ export async function drawShareImage(
     // 明るい線は、黒どうしの境目だけに残す。ほかの境目は、あとから引く濃い線が上に重なる。
     context.lineWidth = 2;
     for (const black of [true, false]) {
-      context.strokeStyle = color(black ? "--cube-black-edge" : "--cube-ink");
+      context.strokeStyle = color(black ? "--c-cube-black-edge" : "--c-cube-ink");
       for (const { cell, x, y } of cells) {
         if ((cell === "black") === black) context.strokeRect(x, y, step, step);
       }
     }
-    context.strokeStyle = color("--cube-ink");
+    context.strokeStyle = color("--c-cube-ink");
     context.lineWidth = 4;
     context.strokeRect(left, y, size, size);
   };

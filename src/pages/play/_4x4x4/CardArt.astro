@@ -53,34 +53,34 @@ const views = (['top', 'right'] as const).map((direction, row) => {
 
     polygon,
     rect {
-      stroke: #1a1a1f;
+      stroke: var(--c-cube-ink);
       stroke-width: 0.05;
       stroke-linejoin: round;
     }
 
     [data-color="white"] {
-      fill: #fff;
+      fill: var(--c-cube-white-z);
     }
 
     [data-color="white"][data-axis="y"] {
-      fill: #e6ecf6;
+      fill: var(--c-cube-white-y);
     }
 
     [data-color="white"][data-axis="x"] {
-      fill: #cdd8ea;
+      fill: var(--c-cube-white-x);
     }
 
     [data-color="black"] {
-      fill: #43434d;
-      stroke: #9a9aa8;
+      fill: var(--c-cube-black-z);
+      stroke: var(--c-cube-black-edge);
     }
 
     [data-color="black"][data-axis="y"] {
-      fill: #2a2a32;
+      fill: var(--c-cube-black-y);
     }
 
     [data-color="black"][data-axis="x"] {
-      fill: #17171c;
+      fill: var(--c-cube-black-x);
     }
 
     .frame {

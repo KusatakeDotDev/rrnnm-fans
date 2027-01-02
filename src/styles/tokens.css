@@ -97,6 +97,20 @@
   --c-altf4-shadow:      rgb(0 0 0 / 35%); /* 配信のウィンドウの影 */
   --c-altf4-shadow-soft: rgb(0 0 0 / 30%); /* 吹き出しの影         */
 
+  /* 言い訳キューブ（src/pages/play/4x4x4.astro）の、白と黒のキューブ。ほかに使わない。
+     面の向き（x は右・y は手前・z は上）ごとに明るさを変える。共有の画像（_4x4x4/share-image.ts）も、ここから読む。 */
+  --c-cube-black-x:    #17171C;
+  --c-cube-black-y:    #2A2A32;
+  --c-cube-black-z:    #43434D;
+  --c-cube-black-edge: #9A9AA8; /* 黒どうしの境目の線             */
+  --c-cube-white-x:    #CDD8EA;
+  --c-cube-white-y:    #E6ECF6;
+  --c-cube-white-z:    #FFFFFF;
+  --c-cube-ink:        #1A1A1F; /* ほかの線。図の黒いマスも        */
+  --c-cube-none:       #DBE6F5; /* 図の空きのマスの斜線            */
+  --c-cube-floor:      #EEF4FB; /* 床                           */
+  --c-cube-floor-edge: #8FA6C9; /* 床の線                        */
+
   /* ---------------------------------------------------------------------------
      役割 — 面
      ------------------------------------------------------------------------- */
@@ -246,6 +260,9 @@
   --radius-thumb-lg: 1.375rem; /* 22px カードの中のサムネイル            */
   --radius-thumb:    1rem;     /* 16px タイルの中のサムネイル            */
   --radius-pill:     999px;    /* ボタン・ピル・見出しステッカー          */
+  --radius-field:    0.75rem;  /* 12px 選択肢の並び・入力欄              */
+  --radius-mark:     0.5rem;   /* 8px  文字の後ろに敷く塗り              */
+  --radius-key:      0.375rem; /* 6px  操作の案内のキー                  */
 
   /* 配信をとじろの、昔のパソコンの見た目の角丸（--c-altf4-* と同じく、ほかに使わない）。 */
   --radius-altf4-window:  0.5rem;  /* 8px  配信のウィンドウの上の角   */

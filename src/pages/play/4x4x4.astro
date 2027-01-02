@@ -1,8 +1,8 @@
 ---
 // 言い訳キューブ。4×4×4 のマスに白と黒のキューブを置いて、好きな立体を組み立てる。一覧（src/pages/play/index.astro）から入る。
-// 元になったくだりは下の STREAM。ゲームの終盤の謎解きなので、問題の図はネタバレになり、このページにもカードの絵にも出さない。
+// 元になったくだりは下の STREAM。ゲームの終盤の謎解きでネタバレになるので、問題をお題や見本としては出さない（カードの絵は _4x4x4/CardArt.astro）。
 import Base from '../../layouts/Base.astro';
-import IndexLink from '../../pages/play/_IndexLink.astro';
+import IndexLink from './_IndexLink.astro';
 
 const VIDEO = 'oG0KEMSZUC8';
 /** 6:11:40 ごろから（秒）。 */
@@ -827,21 +827,7 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
       margin: 0;
     }
 
-    /* キューブの色。面の向き（x・y・z）ごとに明るさを変える。共有の画像（share-image.ts）も、ここから読む。 */
     .cubes {
-      --cube-black-x: #17171c;
-      --cube-black-y: #2a2a32;
-      --cube-black-z: #43434d;
-      --cube-black-edge: #9a9aa8;
-      --cube-white-x: #cdd8ea;
-      --cube-white-y: #e6ecf6;
-      --cube-white-z: #fff;
-      --cube-white-edge: var(--cube-ink);
-      --cube-ink: #1a1a1f;
-      --cube-none: #dbe6f5;
-      --cube-floor: #eef4fb;
-      --cube-floor-edge: #8fa6c9;
-
       display: grid;
       grid-template:
         "stage views" auto
@@ -898,7 +884,7 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: var(--space-1) var(--space-4);
+      gap: var(--space-1) var(--space-3);
       margin: 0;
       padding: 0;
       list-style: none;
@@ -920,15 +906,14 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
     }
 
     .hint b {
-      margin-left: 2px;
+      margin-left: var(--space-1);
     }
 
     .hint kbd {
       border: 1.5px solid var(--color-outline);
-      border-radius: 0.375rem;
-      padding: 0 0.375rem;
+      border-radius: var(--radius-key);
+      padding: 0 var(--space-2);
       font: inherit;
-      font-size: 0.8125rem;
       line-height: 1.5rem;
     }
 
@@ -997,8 +982,8 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
     .view .name {
       position: relative;
       align-self: center;
-      border-radius: 0.5rem;
-      padding: 0 var(--space-3) 0.375rem;
+      border-radius: var(--radius-mark);
+      padding: 0 var(--space-3) var(--space-2);
     }
 
     .view button:hover .name {
@@ -1025,6 +1010,7 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       width: 100%;
+      /* stylelint-disable-next-line rrnnm/space-token -- 余白ではなく、マスの線（2px）を隣と半分ずつ重ねた分のはみ出し */
       padding: 1px;
       aspect-ratio: 1;
       /* ハイコントラストで地の色が消えると、黒と白と空きの見分けがつかないため。 */
@@ -1037,29 +1023,29 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
       position: absolute;
       inset: 0;
       z-index: 1;
-      border: 3px solid var(--cube-ink);
+      border: 3px solid var(--c-cube-ink);
     }
 
     .grid > span {
       z-index: 1;
       margin: -1px;
-      border: 2px solid var(--cube-ink);
+      border: 2px solid var(--c-cube-ink);
     }
 
     /* 明るい線は、黒どうしの境目だけに残す。ほかの境目と外枠は、上に重なる濃い線で隠れる。 */
     .grid > [data-color="black"] {
       z-index: 0;
-      border-color: var(--cube-black-edge);
-      background: var(--cube-ink);
+      border-color: var(--c-cube-black-edge);
+      background: var(--c-cube-ink);
     }
 
     /* 空きは、白いキューブと見分けがつくよう、斜線にする。 */
     .grid > span:not([data-color="black"], [data-color="white"]) {
-      background: repeating-linear-gradient(-45deg, var(--cube-none) 0 3px, var(--cube-white-z) 3px 7px);
+      background: repeating-linear-gradient(-45deg, var(--c-cube-none) 0 3px, var(--c-cube-white-z) 3px 7px);
     }
 
     .grid > [data-color="white"] {
-      background: var(--cube-white-z);
+      background: var(--c-cube-white-z);
     }
 
     .tools {
@@ -1116,11 +1102,13 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
 
     .choices label:first-of-type > span {
       margin-left: 0;
-      border-radius: 0.75rem 0 0 0.75rem;
+      border-top-left-radius: var(--radius-field);
+      border-bottom-left-radius: var(--radius-field);
     }
 
     .choices label:last-of-type > span {
-      border-radius: 0 0.75rem 0.75rem 0;
+      border-top-right-radius: var(--radius-field);
+      border-bottom-right-radius: var(--radius-field);
     }
 
     /* 濃く塗ると黒いキューブに見えるので、塗りはキューブの色だけに使う。 */
@@ -1219,8 +1207,8 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
       grid-area: 2 / 1 / auto / -1;
       min-height: var(--tap-size);
       border: 2px solid var(--color-outline);
-      border-radius: 0.75rem;
-      padding: 0 var(--tap-size) 0 var(--space-3);
+      border-radius: var(--radius-field);
+      padding: 0 var(--space-12) 0 var(--space-3);
       background-color: var(--color-surface);
       color: inherit;
       font: inherit;
@@ -1297,10 +1285,10 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
     .url .icon {
       grid-area: 2 / 2;
       border: 0;
-      border-radius: 0.75rem;
-      padding: 0.375rem;
+      border-radius: var(--radius-field);
+      padding: var(--space-2);
       background-clip: content-box;
-      outline-offset: -0.375rem;
+      outline-offset: calc(-1 * var(--space-2));
     }
 
     .share .icon[data-cubes-done] {
@@ -1337,10 +1325,10 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
     }
 
     .cubes .cube {
-      --edge: var(--cube-white-edge);
-      --top: var(--cube-white-z);
-      --left: var(--cube-white-y);
-      --right: var(--cube-white-x);
+      --edge: var(--c-cube-ink);
+      --top: var(--c-cube-white-z);
+      --left: var(--c-cube-white-y);
+      --right: var(--c-cube-white-x);
 
       stroke: var(--edge);
       stroke-width: 1;
@@ -1348,10 +1336,10 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
 
     .cubes .cube.black,
     .cubes:has([name="color"][value="black"]:checked) .cube.chosen {
-      --edge: var(--cube-black-edge);
-      --top: var(--cube-black-z);
-      --left: var(--cube-black-y);
-      --right: var(--cube-black-x);
+      --edge: var(--c-cube-black-edge);
+      --top: var(--c-cube-black-z);
+      --left: var(--c-cube-black-y);
+      --right: var(--c-cube-black-x);
     }
 
     .cube .top {
@@ -1453,7 +1441,7 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
 <style is:global>
   @layer pages {
     [data-cubes-stage] polygon {
-      stroke: var(--cube-ink);
+      stroke: var(--c-cube-ink);
       stroke-width: 0.03;
       stroke-linejoin: round;
     }
@@ -1463,8 +1451,8 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
     }
 
     [data-cubes-stage] [data-kind="floor"] {
-      fill: var(--cube-floor);
-      stroke: var(--cube-floor-edge);
+      fill: var(--c-cube-floor);
+      stroke: var(--c-cube-floor-edge);
     }
 
     [data-cubes-stage] [data-kind="cursor"] {
@@ -1479,28 +1467,28 @@ const HINTS: { device: string; rows: Hint[][] }[] = [
     }
 
     [data-cubes-stage] [data-color="white"] {
-      fill: var(--cube-white-z);
+      fill: var(--c-cube-white-z);
     }
 
     [data-cubes-stage] [data-color="white"][data-axis="y"] {
-      fill: var(--cube-white-y);
+      fill: var(--c-cube-white-y);
     }
 
     [data-cubes-stage] [data-color="white"][data-axis="x"] {
-      fill: var(--cube-white-x);
+      fill: var(--c-cube-white-x);
     }
 
     [data-cubes-stage] [data-color="black"] {
-      fill: var(--cube-black-z);
-      stroke: var(--cube-black-edge);
+      fill: var(--c-cube-black-z);
+      stroke: var(--c-cube-black-edge);
     }
 
     [data-cubes-stage] [data-color="black"][data-axis="y"] {
-      fill: var(--cube-black-y);
+      fill: var(--c-cube-black-y);
     }
 
     [data-cubes-stage] [data-color="black"][data-axis="x"] {
-      fill: var(--cube-black-x);
+      fill: var(--c-cube-black-x);
     }
 
     [data-cubes-stage] [data-mark] {
