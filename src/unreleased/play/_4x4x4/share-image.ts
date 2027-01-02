@@ -17,8 +17,6 @@ const WIDTH = 1200;
 const HEIGHT = 675;
 /** 書体を待つ上限（ミリ秒）。長く待つと、ボタンを押した操作の続きとみなされず、ブラウザが共有やコピーを拒むため。 */
 const FONT_WAIT = 1000;
-const TITLE = "言い訳キューブ";
-const SITE = "rrnnm.fans（非公式）";
 
 interface Shape {
   board: Board;
@@ -36,10 +34,10 @@ export async function drawShareImage(
 ): Promise<Blob> {
   const style = getComputedStyle(root);
   const color = (name: string) => style.getPropertyValue(name).trim();
-  const font = (size: number) => `700 ${size}px ${style.fontFamily}`;
+  const font = `700 26px ${style.fontFamily}`;
   const labels = { top: "上から", side: `横から（${sideLabel}）` };
   await Promise.race([
-    document.fonts.load(font(32), TITLE + SITE + labels.top + labels.side).catch(() => undefined),
+    document.fonts.load(font, labels.top + labels.side).catch(() => undefined),
     new Promise((resolve) => setTimeout(resolve, FONT_WAIT)),
   ]);
 
@@ -48,13 +46,6 @@ export async function drawShareImage(
   canvas.height = HEIGHT;
   const context = canvas.getContext("2d")!;
   context.lineJoin = "round";
-
-  const text = (value: string, x: number, y: number, size: number, align: CanvasTextAlign) => {
-    context.fillStyle = color("--color-outline");
-    context.font = font(size);
-    context.textAlign = align;
-    context.fillText(value, x, y);
-  };
 
   const card = (x: number, y: number, fill: string) => {
     context.beginPath();
@@ -74,7 +65,7 @@ export async function drawShareImage(
     context.beginPath();
     for (const point of points) {
       const [x, y] = project(point, camera);
-      context.lineTo(460 + x * 86, 338 + y * 86);
+      context.lineTo(453 + x * 86, 332 + y * 86);
     }
     context.closePath();
     context.fillStyle = fill;
@@ -99,7 +90,10 @@ export async function drawShareImage(
     const left = 872;
     const size = 216;
     const step = size / 4;
-    text(label, left + size / 2, y - 14, 26, "center");
+    context.fillStyle = color("--color-outline");
+    context.font = font;
+    context.textAlign = "center";
+    context.fillText(label, left + size / 2, y - 14);
     const cells = view.flat().map((cell, i) => ({
       cell,
       x: left + (i % 4) * step,
@@ -137,9 +131,6 @@ export async function drawShareImage(
   };
   grid(viewFrom(board, "top"), labels.top, 102);
   grid(viewFrom(board, side), labels.side, 376);
-
-  text(TITLE, 74, 96, 34, "left");
-  text(SITE, 74, 604, 22, "left");
 
   return new Promise((resolve, reject) => {
     canvas.toBlob(
